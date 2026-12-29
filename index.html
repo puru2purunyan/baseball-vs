@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1e33"><title>野球対戦</title>
+<style>
+:root{--bg:#0b1e33;--ink:#f4f7fb;--mut:#9fb4c8;--acc:#ffb52e;--card:#132c47;--line:#2a4a6b;--me:#ff6f91;--op:#4da3ff;--ok:#5fd68a;--bad:#ff6b5e;--zone:#ffd94d;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;touch-action:none;position:fixed;inset:0;overflow:hidden}
+.hidden{display:none!important}
+.screen{height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#lobby{overflow-y:auto;justify-content:safe center;align-items:center;gap:11px;padding:20px;text-align:center;touch-action:pan-y}
+#lobby img{width:92px;height:92px;object-fit:contain;filter:drop-shadow(0 6px 14px #0008)}
+#lobby h1{margin:0;font-size:27px;letter-spacing:.06em}
+.note{color:var(--mut);font-size:12.5px;max-width:330px;line-height:1.65}
+input{width:100%;max-width:300px;padding:12px;font-size:16px;font-family:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:center}
+input:focus{outline:none;border-color:var(--acc)}
+button{font-family:inherit;font-weight:700;border:0;border-radius:12px;background:var(--acc);color:#241600;cursor:pointer}
+button:active{opacity:.85}button:disabled{opacity:.35}
+.bigbtn{font-size:17px;padding:14px 30px;width:100%;max-width:300px}
+.bigbtn.cpu{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.err{color:var(--bad);min-height:19px;font-size:14px}
+.qrbox{background:#fff;padding:8px;border-radius:8px;display:inline-block;line-height:0}
+details{font-size:12.5px;color:var(--mut);max-width:340px;text-align:left;line-height:1.7}
+summary{text-align:center;cursor:pointer}
+header{display:flex;justify-content:space-between;align-items:center;padding:5px 12px;font-size:12.5px;color:var(--mut);flex:none}
+button.sub{background:transparent;color:var(--mut);font-size:13px;padding:5px 8px;font-weight:400}
+/* スコアボード */
+#board{flex:none;display:flex;gap:8px;padding:0 10px 7px;align-items:stretch}
+#linescore{flex:1;background:#081627;border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:13px;min-width:0}
+#linescore table{width:100%;border-collapse:collapse}
+#linescore td,#linescore th{padding:1.5px 3px;text-align:center;color:var(--mut);font-weight:600}
+#linescore td.nm{text-align:left;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px}
+#linescore td.r{color:var(--acc);font-size:16px;font-weight:800}
+#linescore tr.bat td.nm::after{content:" ⚾";font-size:10px}
+#count{flex:none;width:134px;background:#081627;border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+#count .inn{font-weight:800;font-size:14px;color:var(--acc)}
+#count .dots{letter-spacing:1px;font-size:10.5px;white-space:nowrap}
+.bdot{color:#3ddc84}.sdot{color:#ffd94d}.odot{color:#ff6b5e}.off{color:#33506e}
+#bases{position:relative;width:30px;height:23px;flex:none}
+#bases i{position:absolute;width:9px;height:9px;transform:rotate(45deg);border:1.5px solid var(--mut);background:transparent}
+#bases i.on{background:var(--acc);border-color:var(--acc)}
+#bases .b2{left:10px;top:0}#bases .b3{left:0;top:10px}#bases .b1{left:20px;top:10px}
+#countrow{display:flex;align-items:center;gap:6px}
+/* ステージ */
+#stage{position:relative;flex:1;min-height:0;margin:0 8px;border-radius:14px;overflow:hidden;background:#79b5e8;box-shadow:0 4px 18px #0007}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#grid{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:min(50%,240px);aspect-ratio:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:3px;z-index:3}
+#grid button{background:#ffffff14;border:1.5px solid #ffffff55;border-radius:6px;padding:0;position:relative}
+#grid button.zone{background:#ffd94d26;border-color:#ffd94daa}
+#grid button.sel{background:#ffb52ecc;border-color:#fff;box-shadow:0 0 0 2px #ffb52e,0 0 16px #ffb52e}
+#grid button.sel::after{content:"●";color:#fff;font-size:15px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.glabel{position:absolute;top:47%;transform:translateY(-50%);z-index:3;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 4px #000;writing-mode:vertical-rl;letter-spacing:.3em}
+#gl-out{left:calc(50% - min(25%,120px) - 20px)}
+#gl-in{right:calc(50% - min(25%,120px) - 20px)}
+/* パネル */
+#panel{flex:none;min-height:172px;padding:9px 14px 12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;text-align:center}
+#msg{font-size:15px;font-weight:700;line-height:1.5;white-space:pre-line;min-height:23px}
+#submsg{font-size:12px;color:var(--mut);line-height:1.5;white-space:pre-line}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.speed{font-size:14px;padding:10px 14px;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.speed.sel{background:var(--acc);color:#241600;border-color:#fff}
+.speed small{display:block;font-size:10.5px;font-weight:600;opacity:.75}
+#throw{font-size:19px;padding:14px 44px;border-radius:14px;box-shadow:0 4px 0 #b57a00}
+#swing{font-size:20px;padding:18px 0;width:min(88%,340px);border-radius:16px;background:linear-gradient(180deg,#ff8fb0,#ff5f8f);color:#fff;box-shadow:0 5px 0 #c23a63}
+#act{font-size:17px;padding:14px 36px}
+#qb2{padding:5px}
+</style></head><body>
+<div id="lobby" class="screen">
+ <h1>⚾ 野球対戦</h1>
+ <div class="note">同じ合言葉を入力した2人で対戦します。<br>投手はコース（5×5）と球速を選んで投球、<br>打者は流れてくるボールにタイミングよくタップ！<br>3回裏まで、守備はオートです。</div>
+ <input id="code" placeholder="合言葉" maxlength="24" autocomplete="off">
+ <input id="name" placeholder="ニックネーム（任意）" maxlength="10" autocomplete="off">
+ <button class="bigbtn" id="join">2人で対戦する</button>
+ <button class="bigbtn cpu" id="cpubtn">1人でCPUと対戦する</button>
+ <div class="err" id="err"></div>
+ <div class="qrbox" id="qb1"></div><div class="note">このQRコードから相手も開けます</div>
+ <details><summary>ルール</summary>
+ 先に入った人が先攻（表）、あとから入った人が後攻（裏）です。3回裏まで戦い、後攻が勝ち越したらサヨナラで終了します。<br>
+ 投手は5×5のコース（中央の3×3がストライクゾーン）と球速3種を選んで「投げる」を押します。狙った所から少しずれることもあります。同じコースを続けると打者に読まれやすくなります。<br>
+ 打者は画面か「スイング！」ボタンをタイミングよくタップ。早いと引っ張ってレフト方向、遅いとライト方向へ飛びます。ど真ん中を完璧に捉えればホームラン！ボール球は見送ればボールです。<br>
+ ヒット・四球・三振・併殺・犠牲フライなど、走者の進塁と守備は自動で判定します。
+ </details>
+</div>
+<div id="game" class="screen hidden">
+ <header><span id="room"></span><span><button class="sub" id="snd">🔊</button><button class="sub" id="leave">退室</button></span></header>
+ <div id="board">
+  <div id="linescore"><table>
+   <tr><th></th><th>1</th><th>2</th><th>3</th><th>R</th></tr>
+   <tr id="rowA"><td class="nm" id="nmA"></td><td id="a1"></td><td id="a2"></td><td id="a3"></td><td class="r" id="aR">0</td></tr>
+   <tr id="rowB"><td class="nm" id="nmB"></td><td id="b1"></td><td id="b2"></td><td id="b3"></td><td class="r" id="bR">0</td></tr>
+  </table></div>
+  <div id="count">
+   <div id="countrow"><span class="inn" id="inn">1回表</span><span id="bases"><i class="b2"></i><i class="b3"></i><i class="b1"></i></span></div>
+   <div class="dots" id="dots"></div>
+   <div id="order" style="color:var(--mut)"></div>
+  </div>
+ </div>
+ <div id="stage">
+  <canvas id="cv"></canvas>
+  <div class="glabel hidden" id="gl-out">外角</div>
+  <div class="glabel hidden" id="gl-in">内角</div>
+  <div id="grid" class="hidden"></div>
+ </div>
+ <div id="panel">
+  <div id="msg">接続中…</div>
+  <div id="submsg"></div>
+  <div class="qrbox hidden" id="qb2"></div>
+  <div class="row hidden" id="speedrow"></div>
+  <button id="throw" class="hidden">⚾ 投げる</button>
+  <button id="swing" class="hidden">スイング！</button>
+  <button id="act" class="hidden"></button>
+ </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const other=s=>s==='A'?'B':'A';
+const WINDUP=520; /* 投球モーション開始からリリースまで(ms) */
+const SPEEDS=[
+ {name:'ゆっくり',kmh:115,flight:1180,window:155},
+ {name:'ふつう',kmh:135,flight:920,window:128},
+ {name:'速い',kmh:155,flight:720,window:102}];
+let S=null,seat=null,uid,myName='',cpuMode=false;
+try{uid=localStorage.getItem('cc_uid');if(!uid){uid=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('cc_uid',uid)}}catch(e){uid=Math.random().toString(36).slice(2)}
+const APP_URL=(typeof location!=='undefined')?location.href.split(/[?#]/)[0]:'';
+const hash=s=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^h1>>>16,2246822507)^Math.imul(h2^h2>>>13,3266489909);h2=Math.imul(h2^h2>>>16,2246822507)^Math.imul(h1^h1>>>13,3266489909);return(h2>>>0).toString(36)+(h1>>>0).toString(36)};
+const gauss=()=> (Math.random()+Math.random()+Math.random()-1.5)/1.5; /* -1..1 */
+
+/* ---------- サウンド ---------- */
+let AC=null,mute=false;
+try{mute=localStorage.getItem('pb_mute')==='1'}catch(e){}
+function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+ try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function tone(f0,f1,t0,d,type,vol){if(!AC||mute||AC.state!=='running')return;
+ const t=AC.currentTime+t0,o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';
+ o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+d);
+ g.gain.setValueAtTime(vol||.14,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+ o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02)}
+function noise(t0,d,vol,freq){if(!AC||mute||AC.state!=='running')return;
+ const t=AC.currentTime+t0,len=Math.max(1,AC.sampleRate*d|0),buf=AC.createBuffer(1,len,AC.sampleRate),ch=buf.getChannelData(0);
+ for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
+ const src=AC.createBufferSource();src.buffer=buf;
+ const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=freq||1200;
+ const g=AC.createGain();g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+ src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t)}
+const sSwing=()=>noise(0,.16,.10,700);
+const sCrack=()=>{noise(0,.09,.5,2400);tone(180,60,0,.1,'triangle',.25)};
+const sCatch=()=>{noise(0,.07,.25,500);tone(120,70,0,.09,'sine',.2)};
+const sCheer=()=>{noise(0,.9,.16,900);noise(.15,.8,.12,1300)};
+const sCall=()=>tone(520,520,0,.09,'square',.05);
+
+/* ---------- ゲーム状態（ホストが判定して全員に配る） ----------
+   座標: px>0 は一塁側（右打者の外角）、py>0 は高め。セル中心は -2..2。
+   ストライクゾーンは |px|<=1.5 かつ |py|<=1.5（中央3x3の範囲）。 */
+const freshState=p=>({v:1,p,phase:'wait',turn:'select',
+ inning:1,half:'top',outs:0,balls:0,strikes:0,bases:[false,false,false],
+ score:{A:[null,null,null],B:[null,null,null]},runs:{A:0,B:0},
+ order:{A:1,B:1},pitchCount:{A:0,B:0},
+ pitchSeq:0,pitch:null,result:null,lastCell:null,repeat:0,banner:'',winner:null});
+const batSide=()=>S.half==='top'?'A':'B';
+const pitSide=()=>other(batSide());
+const courseName=(px,py)=>{
+ if(Math.abs(px)<=.5&&Math.abs(py)<=.5)return'ど真ん中';
+ const h=px<-.5?'内角':px>.5?'外角':'真ん中';
+ const v=py>.5?'高め':py<-.5?'低め':'';
+ return h+(v?'の'+v:'')};
+const inZone=(px,py)=>Math.abs(px)<=1.5&&Math.abs(py)<=1.5;
+
+/* スイング判定: dt=理想のミート時刻との差(ms)。早い=マイナス */
+function judgeSwing(pitch,dt){
+ const d=Math.hypot(pitch.ax,pitch.ay);
+ /* ど真ん中ほど打ちやすく、ゾーン外は急に打ちにくくなる */
+ const hittable=1.15-.25*d-Math.max(0,d-1.5)*.55;
+ const rep=Math.min(pitch.repeat,3);
+ const win=SPEEDS[pitch.sp].window*(.55+.45*Math.max(.2,hittable))+rep*16;
+ const q=hittable-(Math.abs(dt)/win)*1.0+gauss()*.09+rep*.05;
+ const dir=clamp(dt*.42,-46,46);                  /* 早い=レフト、遅い=ライト */
+ if(q>.99)return{kind:'hr',dir:clamp(dir,-32,32),q};
+ if(q>.84)return{kind:Math.random()<.22?'hit3':'hit2',dir,q};
+ if(q>.68)return Math.random()<.72?{kind:'hit1',dir,q}:{kind:pitch.ay>.6?'out_fly':'out_ground',dir,q};
+ if(q>.48)return Math.random()<.3?{kind:'foul',dir:dt<0?-58:58,q}
+   :{kind:pitch.ay>.55?'out_fly':pitch.ay<-.55?'out_ground':(Math.random()<.5?'out_line':'out_ground'),dir,q};
+ if(q>.22)return Math.random()<.65?{kind:'foul',dir:dt<0?-58:58,q}:{kind:'strike_swing',dir,q};
+ return{kind:'strike_swing',dir,q};
+}
+
+/* ---------- ホスト側の進行 ---------- */
+let hostTimer=null,pendingNext=null,pitchTimeout=null,cpuTimer=null;
+function send(){const m={t:'state',S};conns.forEach(c=>c.open&&c.send(m))}
+function push(u){S=Object.assign({},S,u,{v:S.v+1});send();applyState();if(!isGuest)hostHooks()}
+function setSeat(){seat=S.p.A.id===uid?'A':(S.p.B&&S.p.B.id===uid?'B':null)}
+function startGame(){
+ clearTimeout(hostTimer);clearTimeout(pitchTimeout);clearTimeout(cpuTimer);pendingNext=null;
+ const p=S.p;
+ S=Object.assign(freshState(p),{phase:'play',v:S.v+1});
+ S.score.A[0]=0;
+ send();applyState();hostHooks();
+}
+function hostHooks(){ /* ホストだけ: CPUの手番と見送りタイムアウト */
+ if(!S||S.phase!=='play')return;
+ if(cpuMode){
+  const cpu='B';
+  if(S.turn==='select'&&pitSide()===cpu&&!cpuTimer){
+   cpuTimer=setTimeout(()=>{cpuTimer=null;if(S&&S.turn==='select'&&pitSide()===cpu)act(cpuPitchChoice(),cpu)},900+Math.random()*800);
+  }
+ }
+}
+function cpuPitchChoice(){
+ const ahead=S.strikes>S.balls,behind=S.balls>S.strikes;
+ let tx,ty;const r=Math.random();
+ if(ahead&&r<.42){ /* ボール球で誘う */
+  const side=Math.random()<.5?-1:1;
+  if(Math.random()<.6){tx=2*side;ty=[-1,0,1][Math.random()*3|0]}
+  else{tx=[-1,0,1][Math.random()*3|0];ty=Math.random()<.5?-2:2}
+ }else if(behind&&r<.75){tx=[-1,1][Math.random()*2|0];ty=[-1,0,1][Math.random()*3|0]}
+ else if(r<.06){tx=0;ty=0}
+ else{ /* ゾーンの際 */
+  const edge=[[-1,-1],[1,-1],[-1,1],[1,1],[-1,0],[1,0],[0,-1],[0,1]];
+  [tx,ty]=edge[Math.random()*edge.length|0];
+ }
+ if(S.lastCell&&tx===S.lastCell[0]&&ty===S.lastCell[1]&&Math.random()<.7)tx=clamp(tx+(Math.random()<.5?-1:1),-2,2);
+ const sp=Math.random()<.28?0:Math.random()<.62?1:2;
+ return{k:'pitch',tx,ty,sp};
+}
+function cpuBatPlan(pitch){ /* CPU打者: スイングするかとタイミングを決める */
+ const zone=inZone(pitch.ax,pitch.ay),d=Math.hypot(pitch.ax,pitch.ay);
+ let pSwing=zone?.9:(d<2.1?.38:.13);
+ if(S.strikes===2)pSwing+=.18;
+ if(S.balls===3)pSwing-=.3;
+ if(Math.random()>clamp(pSwing,.03,.97))return null; /* 見送り */
+ const sigma=[80,94,110][pitch.sp]+d*9-Math.min(pitch.repeat,3)*9;
+ return gauss()*sigma*1.35;
+}
+
+/* 走者の進塁を計算する。moves:[{from,to}] to=4は得点、to=0はアウト */
+function advanceRunners(hitN){
+ const b=S.bases,moves=[];let scored=0;
+ const put=(from,to)=>{moves.push({from,to});if(to===4)scored++};
+ if(hitN===4){[3,2,1].forEach(n=>{if(b[n-1])put(n,4)});put(0,4)}
+ else if(hitN===3){[3,2,1].forEach(n=>{if(b[n-1])put(n,4)});put(0,3)}
+ else if(hitN===2){
+  if(b[2])put(3,4);if(b[1])put(2,4);
+  if(b[0])put(1,Math.random()<.55?4:3);
+  put(0,2);
+ }else if(hitN===1){
+  if(b[2])put(3,4);
+  let thirdTaken=false;
+  if(b[1]){if(Math.random()<.65)put(2,4);else{put(2,3);thirdTaken=true}}
+  if(b[0])put(1,(!thirdTaken&&Math.random()<.35)?3:2);
+  put(0,1);
+ }else if(hitN===0){ /* 四球: 押し出しのみ */
+  if(b[0]&&b[1]&&b[2])put(3,4);
+  if(b[0]&&b[1])put(2,3);
+  if(b[0])put(1,2);
+  put(0,1);
+ }
+ const nb=[false,false,false];
+ moves.forEach(m=>{if(m.to>=1&&m.to<=3)nb[m.to-1]=true});
+ /* 動かなかった走者 */
+ if(hitN===0){if(b[2]&&!(b[0]&&b[1]))nb[2]=true;if(b[1]&&!b[0])nb[1]=true}
+ return{moves,bases:nb,scored};
+}
+
+function act(a,sd){ /* 判定はホストのみ */
+ if(!S||!a)return;
+ if(a.k==='start'){if(S.phase==='ready'||S.phase==='done')startGame();return}
+ if(S.phase!=='play')return;
+ if(a.k==='pitch'){
+  if(S.turn!=='select'||sd!==pitSide())return;
+  const tx=clamp(Math.round(a.tx),-2,2),ty=clamp(Math.round(a.ty),-2,2),sp=clamp(a.sp|0,0,2);
+  let jx=gauss()*.72,jy=gauss()*.72;
+  if(Math.random()<.06){jx*=1.9;jy*=1.9} /* たまに大きく外れる */
+  const repeat=(S.lastCell&&S.lastCell[0]===tx&&S.lastCell[1]===ty)?S.repeat+1:0;
+  const pitch={seq:S.pitchSeq+1,tx,ty,ax:+(tx+jx).toFixed(2),ay:+(ty+jy).toFixed(2),
+   sp,kmh:SPEEDS[sp].kmh+Math.round(gauss()*4),flight:SPEEDS[sp].flight,repeat};
+  const pc={...S.pitchCount};pc[sd]++;
+  push({turn:'pitching',pitch,pitchSeq:pitch.seq,result:null,lastCell:[tx,ty],repeat,pitchCount:pc});
+  clearTimeout(pitchTimeout);
+  pitchTimeout=setTimeout(()=>{if(S&&S.turn==='pitching'&&S.pitch&&S.pitch.seq===pitch.seq)resolvePitch(null)},WINDUP+pitch.flight+3000);
+  if(cpuMode&&batSide()==='B'){
+   const dt=cpuBatPlan(pitch);
+   setTimeout(()=>{if(!S||S.turn!=='pitching'||!S.pitch||S.pitch.seq!==pitch.seq)return;
+    if(dt===null)resolvePitch(null);else{relaySwing();resolvePitch(dt)}},
+    WINDUP+pitch.flight+(dt===null?220:Math.max(-pitch.flight+80,dt))+60);
+  }
+  return;
+ }
+ if(a.k==='swing'||a.k==='take'){
+  if(S.turn!=='pitching'||sd!==batSide()||!S.pitch||a.seq!==S.pitch.seq)return;
+  if(a.k==='swing')relaySwing();
+  resolvePitch(a.k==='swing'?clamp(a.dt,-900,600):null);
+ }
+}
+function relaySwing(){ /* 相手の画面でもバットを振らせる */
+ swingAnimAt=performance.now();swingKnown=true;
+ const pitId=S&&S.p[pitSide()]?S.p[pitSide()].id:null;
+ conns.forEach(c=>{if(c.open&&c._uid===pitId)c.send({t:'swing'})});
+}
+function resolvePitch(dt){ /* dt=null は見送り */
+ if(!S||S.turn!=='pitching'||!S.pitch)return;
+ clearTimeout(pitchTimeout);
+ const pitch=S.pitch,bat=batSide();
+ let out;
+ if(dt===null)out={kind:inZone(pitch.ax,pitch.ay)?'strike_look':'ball',dir:0};
+ else out=judgeSwing(pitch,dt);
+ let{outs,balls,strikes}=S,bases=S.bases.slice(),moves=[],scored=0;
+ let label='',detail='',newBatter=false;
+ const basesBefore=S.bases.slice();
+ const hitN={hit1:1,hit2:2,hit3:3,hr:4}[out.kind];
+ if(out.kind==='ball'){
+  balls++;label='ボール';
+  if(balls>=4){const ad=advanceRunners(0);moves=ad.moves;bases=ad.bases;scored=ad.scored;
+   label='四球！';detail=scored?'押し出しで1点！':'打者は一塁へ';newBatter=true}
+ }else if(out.kind==='strike_look'||out.kind==='strike_swing'){
+  strikes++;label=out.kind==='strike_look'?'見逃しストライク！':'空振り！';
+  if(strikes>=3){outs++;label='三振！';detail=out.kind==='strike_look'?'見逃し三振':'空振り三振';newBatter=true}
+ }else if(out.kind==='foul'){
+  if(strikes<2)strikes++;
+  label='ファウル';detail=strikes>=2?'2ストライクから粘る！':'';
+ }else if(hitN){
+  const ad=advanceRunners(hitN);moves=ad.moves;bases=ad.bases;scored=ad.scored;newBatter=true;
+  label={1:'ヒット！',2:'ツーベースヒット！',3:'スリーベースヒット！',4:'ホームラン！！'}[hitN];
+  if(scored)detail=scored+'点入った！';
+ }else{ /* 打球アウト */
+  newBatter=true;
+  if(out.kind==='out_ground'&&S.bases[0]&&outs<2&&Math.random()<.45){
+   outs+=2;moves=[{from:1,to:0},{from:0,to:0}];
+   bases=[false,S.bases[1],S.bases[2]];
+   if(S.bases[1]){moves.push({from:2,to:3});bases=[false,false,true]}
+   if(S.bases[2]&&outs<3){moves.push({from:3,to:4});scored=1;bases[2]=false}
+   label='ダブルプレー！';detail='併殺で2アウト';
+  }else{
+   outs++;moves=[{from:0,to:0}];
+   label={out_ground:'ゴロアウト',out_fly:'フライアウト',out_line:'ライナーアウト'}[out.kind];
+   if(out.kind==='out_ground'){
+    if(S.bases[2]&&outs<3&&Math.random()<.7){moves.push({from:3,to:4});scored++;bases[2]=false}
+    if(S.bases[1]&&!bases[2]){moves.push({from:2,to:3});bases[2]=true;bases[1]=false}
+    if(S.bases[0]&&!bases[1]){moves.push({from:1,to:2});bases[1]=true;bases[0]=false}
+   }else if(out.kind==='out_fly'){
+    if(S.bases[2]&&outs<3&&Math.random()<.85){moves.push({from:3,to:4});scored++;bases[2]=false;
+     label='犠牲フライ！';detail='タッチアップで1点'}
+    else if(S.bases[1]&&!bases[2]&&Math.random()<.4){moves.push({from:2,to:3});bases[2]=true;bases[1]=false}
+   }
+  }
+ }
+ if(!detail)detail=pitch.kmh+'km/h '+courseName(pitch.ax,pitch.ay);
+ else detail+='（'+pitch.kmh+'km/h '+courseName(pitch.ax,pitch.ay)+'）';
+ const runs={...S.runs},score={A:S.score.A.slice(),B:S.score.B.slice()};
+ if(scored){runs[bat]+=scored;score[bat][S.inning-1]=(score[bat][S.inning-1]||0)+scored}
+ const order={...S.order};
+ if(newBatter)order[bat]=order[bat]%9+1;
+ const result={seq:pitch.seq,kind:out.kind,label,detail,dir:out.dir||0,
+  basesBefore,moves,scored,ax:pitch.ax,ay:pitch.ay,kmh:pitch.kmh,dt};
+ /* 次の進行を決める */
+ const walkoff=S.inning===3&&S.half==='bottom'&&runs.B>runs.A;
+ if(walkoff)pendingNext='done';
+ else if(outs>=3){
+  if(S.inning===3&&S.half==='bottom')pendingNext='done';
+  else pendingNext='change';
+ }else pendingNext=newBatter?'newbatter':'samebatter';
+ push({turn:'result',result,outs,balls,strikes,bases,runs,score,order});
+ const dur={hr:3200,hit3:2800,hit2:2700,hit1:2500,out_ground:2400,out_fly:2400,out_line:2000,foul:1400}[out.kind]
+   ||(label==='四球！'||label==='三振！'?1800:1200);
+ clearTimeout(hostTimer);
+ hostTimer=setTimeout(advance,dur);
+}
+function advance(){
+ if(!S||S.phase!=='play')return;
+ const next=pendingNext;pendingNext=null;
+ if(next==='done'){
+  const winner=S.runs.A===S.runs.B?'draw':(S.runs.A>S.runs.B?'A':'B');
+  push({phase:'done',turn:'select',winner,banner:''});
+  return;
+ }
+ if(next==='change'){
+  let{inning,half}=S;
+  if(half==='top')half='bottom';else{half='top';inning++}
+  const score={A:S.score.A.slice(),B:S.score.B.slice()};
+  const nb=half==='top'?'A':'B';
+  if(score[nb][inning-1]===null)score[nb][inning-1]=0;
+  push({turn:'change',inning,half,outs:0,balls:0,strikes:0,bases:[false,false,false],
+   score,result:null,pitch:null,lastCell:null,repeat:0,
+   banner:'チェンジ！\n'+inning+'回'+(half==='top'?'表':'裏')});
+  clearTimeout(hostTimer);
+  hostTimer=setTimeout(()=>{if(S&&S.turn==='change'){push({turn:'select',banner:''});hostHooks()}},2100);
+  return;
+ }
+ push({turn:'select',result:null,pitch:null,
+  balls:next==='newbatter'?0:S.balls,strikes:next==='newbatter'?0:S.strikes});
+ hostHooks();
+}
+
+/* ---------- 描画 ---------- */
+let cv=null,ctx=null,W=360,H=480;
+const TEAM={A:{jersey:'#f6f8fb',cap:'#173a63',trim:'#173a63',pants:'#eef1f5'},
+            B:{jersey:'#dde4ec',cap:'#a8232c',trim:'#a8232c',pants:'#e6ebf1'}};
+const crowd=[];{const cols=['#e8dcc8','#b8cbe0','#d9a7a0','#9fc4a8','#e6c87a','#c9b8dd','#f0f0f0','#7fa6c9'];
+ for(let i=0;i<750;i++)crowd.push({x:Math.random(),y:Math.random(),c:cols[i%cols.length],r:.8+Math.random()*1.6})}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function line(x1,y1,x2,y2,w,color){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
+function circle(x,y,r,color){ellipse(x,y,r,r,color)}
+function drawBall(x,y,r){
+ circle(x,y,r,'#fff');
+ ctx.strokeStyle='#c33';ctx.lineWidth=Math.max(1,r*.14);
+ ctx.beginPath();ctx.arc(x-r*.55,y,r*.72,-1.1,1.1);ctx.stroke();
+ ctx.beginPath();ctx.arc(x+r*.55,y,r*.72,Math.PI-1.1,Math.PI+1.1);ctx.stroke();
+}
+function stadium(topH){ /* スタンドと外野フェンス。topH=フェンス下端のy */
+ const sky=ctx.createLinearGradient(0,0,0,topH);
+ sky.addColorStop(0,'#2c5d8f');sky.addColorStop(1,'#7db3dd');
+ ctx.fillStyle=sky;ctx.fillRect(0,0,W,topH);
+ /* 照明 */
+ [-.02,.98].forEach(fx=>{const x=W*fx,y=H*.035;
+  line(x,y+16,x,topH*.55,3,'#33475e');
+  for(let i=0;i<6;i++)circle(x+(i%3-1)*9,y+(i/3|0)*9,3.4,'#fff8d6')});
+ /* スタンド */
+ ctx.fillStyle='#274b6e';ctx.fillRect(0,topH*.30,W,topH*.52);
+ crowd.forEach(d=>{ctx.fillStyle=d.c;ctx.globalAlpha=.85;
+  ctx.fillRect(d.x*W,topH*.32+d.y*topH*.47,d.r*1.7,d.r*1.7)});
+ ctx.globalAlpha=1;
+ ctx.fillStyle='#1b3854';ctx.fillRect(0,topH*.30,W,3);
+ /* フェンスと広告 */
+ ctx.fillStyle='#1e6b46';ctx.fillRect(0,topH*.82,W,topH*.18);
+ const ads=[['BASEBALL','#f4f7fb','#173a63'],['122m','#ffd94d','#1e6b46'],['PLAY BALL','#f4f7fb','#a8232c'],['100m','#ffd94d','#1e6b46'],['HOME RUN','#f4f7fb','#173a63']];
+ ads.forEach((a,i)=>{const aw=W/ads.length,x=i*aw;
+  ctx.fillStyle=a[1];ctx.fillRect(x+2,topH*.845,aw-4,topH*.125);
+  ctx.fillStyle=a[2];ctx.font='800 '+Math.max(9,topH*.075)+'px system-ui';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(a[0],x+aw/2,topH*.91)});
+}
+function grass(y0){
+ const g=ctx.createLinearGradient(0,y0,0,H);
+ g.addColorStop(0,'#3f9e57');g.addColorStop(1,'#2c7a40');
+ ctx.fillStyle=g;ctx.fillRect(0,y0,W,H-y0);
+ ctx.save();ctx.beginPath();ctx.rect(0,y0,W,H-y0);ctx.clip();
+ for(let i=-6;i<7;i++){if(i%2)continue;
+  ctx.fillStyle='#ffffff10';ctx.beginPath();
+  ctx.moveTo(W/2+i*W*.045,y0);ctx.lineTo(W/2+(i+1)*W*.045,y0);
+  ctx.lineTo(W/2+(i+1)*W*.16,H);ctx.lineTo(W/2+i*W*.16,H);ctx.closePath();ctx.fill()}
+ ctx.restore();
+}
+/* 選手。x,feet=足元、h=身長、flip=向き(1:右向き) */
+function drawPlayer(x,feet,h,o){
+ o=o||{};const c=o.colors||TEAM.A,flip=o.flip||1,pose=o.pose||'field',p=o.p||0;
+ ellipse(x,feet+2,h*.30,h*.045,'#00000033');
+ ctx.save();ctx.translate(x,feet);ctx.scale(flip,1);
+ const hipY=-h*(pose==='field'?.42:.48),shY=-h*.76,headR=h*.082,headY=shY-headR*1.25;
+ const lean=pose==='bat_stance'?.10:pose==='bat_swing'?.10+p*.22:pose==='pitch_follow'?.30:pose==='run'?.18:.04;
+ const shX=h*lean,hipX=h*lean*.4;
+ /* 脚 */
+ const lw=h*.070;
+ if(pose==='pitch_windup'){
+  const lift=Math.sin(clamp(p,0,1)*Math.PI);
+  line(hipX,hipY,-h*.06,-h*.02,lw,c.pants); /* 軸足 */
+  line(hipX,hipY,h*.20*lift,hipY+h*.16*lift,lw,c.pants); /* 上げた脚 */
+  line(h*.20*lift,hipY+h*.16*lift,h*.13*lift,hipY+h*.34*lift,lw*.85,c.pants);
+  circle(-h*.06,-h*.01,h*.035,'#222');circle(h*.13*lift,hipY+h*.35*lift,h*.035,'#222');
+ }else if(pose==='run'){
+  const s=Math.sin(p*Math.PI*2);
+  line(hipX,hipY,h*.20*s,-h*.24+Math.abs(s)*h*.06,lw,c.pants);
+  line(h*.20*s,-h*.24+Math.abs(s)*h*.06,h*.26*s,-h*.02,lw*.85,c.pants);
+  line(hipX,hipY,-h*.20*s,-h*.24+Math.abs(s)*h*.06,lw,c.pants);
+  line(-h*.20*s,-h*.24+Math.abs(s)*h*.06,-h*.14*s,-h*.02,lw*.85,c.pants);
+ }else{
+  const spread=pose==='bat_stance'||pose==='bat_swing'?.17:.13;
+  const bend=pose==='field'?.07:0;
+  line(hipX,hipY,h*spread,-h*bend,lw,c.pants);
+  line(h*spread,-h*bend,h*(spread+.02),-h*.01,lw*.85,c.pants);
+  line(hipX,hipY,-h*spread,-h*bend,lw,c.pants);
+  line(-h*spread,-h*bend,-h*(spread+.02),-h*.01,lw*.85,c.pants);
+  circle(h*(spread+.03),-h*.01,h*.034,'#222');circle(-h*(spread+.03),-h*.01,h*.034,'#222');
+ }
+ /* 胴 */
+ ctx.fillStyle=c.jersey;ctx.beginPath();
+ ctx.moveTo(shX-h*.125,shY+h*.02);ctx.quadraticCurveTo(shX,shY-h*.035,shX+h*.125,shY+h*.02);
+ ctx.lineTo(hipX+h*.10,hipY+h*.03);ctx.lineTo(hipX-h*.10,hipY+h*.03);ctx.closePath();ctx.fill();
+ ctx.fillStyle=c.trim;ctx.fillRect(hipX-h*.12,hipY-h*.015,h*.24,h*.035); /* ベルト */
+ if(o.back){ctx.fillStyle=c.trim;ctx.font='800 '+h*.20+'px system-ui';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.number||'18',shX,shY+h*.15)}
+ else{line(shX,shY+h*.02,hipX,hipY-h*.02,Math.max(1.5,h*.014),c.trim)}
+ /* 腕と道具 */
+ const skin='#e8b48c',aw=h*.062;
+ const glove=(gx,gy)=>{ellipse(gx,gy,h*.075,h*.09,'#8a5a2b');ellipse(gx,gy-h*.02,h*.05,h*.055,'#a06a35')};
+ if(pose==='pitch_idle'||pose==='pitch_windup'||pose==='pitch_follow'){
+  let hx,hy;
+  if(pose==='pitch_idle'){hx=shX+h*.10;hy=shY+h*.24}
+  else if(pose==='pitch_windup'){const a=-.4-p*2.2;hx=shX+Math.sin(a)*h*.34;hy=shY+Math.cos(a)*h*.30}
+  else{hx=shX+h*.30;hy=shY+h*.34}
+  line(shX+h*.10,shY+h*.04,hx,hy,aw,c.jersey);
+  line(hx,hy,hx+h*.03,hy+h*.05,aw*.8,skin);
+  if(pose!=='pitch_follow')drawBall(hx+h*.04,hy+h*.07,h*.038);
+  glove(shX-h*.16,shY+h*.22);
+  line(shX-h*.10,shY+h*.04,shX-h*.16,shY+h*.20,aw,c.jersey);
+ }else if(pose==='bat_stance'||pose==='bat_swing'){
+  let hx,hy,ba;
+  if(pose==='bat_stance'){hx=shX-h*.13;hy=shY-h*.06;ba=-2.25+Math.sin(performance.now()/420)*.05}
+  else{const e=1-Math.pow(1-clamp(p,0,1),2);
+   hx=shX-h*.13+e*h*.42;hy=shY-h*.06+e*h*.16;ba=-2.25+e*3.6}
+  line(shX+h*.08,shY+h*.05,hx,hy,aw,c.jersey);
+  line(shX-h*.08,shY+h*.05,hx-h*.02,hy+h*.03,aw,skin);
+  circle(hx,hy,h*.04,skin);
+  const bl=h*.54,bx=hx+Math.cos(ba)*bl,by=hy+Math.sin(ba)*bl;
+  line(hx,hy,bx,by,h*.035,'#c98d4e');line(hx,hy,bx,by,h*.016,'#e0aa66');
+  circle(bx,by,h*.026,'#c98d4e');
+ }else if(pose==='run'){
+  const s=Math.sin(p*Math.PI*2);
+  line(shX+h*.09,shY+h*.04,shX+h*.20*s,shY+h*.26,aw,skin);
+  line(shX-h*.09,shY+h*.04,shX-h*.20*s,shY+h*.26,aw,skin);
+ }else{ /* 守備 */
+  glove(shX+h*.20,shY+h*.34);
+  line(shX+h*.10,shY+h*.04,shX+h*.20,shY+h*.32,aw,c.jersey);
+  line(shX-h*.10,shY+h*.04,shX-h*.17,shY+h*.26,aw,skin);
+ }
+ /* 頭と帽子/ヘルメット */
+ circle(shX+h*.02,headY,headR,skin);
+ ctx.fillStyle=o.helmet?c.cap:c.cap;
+ ctx.beginPath();ctx.arc(shX+h*.02,headY,headR*1.06,Math.PI,0);ctx.closePath();ctx.fill();
+ if(!o.back)ellipse(shX+h*.02+headR*1.02,headY-headR*.12,headR*.58,headR*.18,c.cap);
+ ctx.restore();
+}
+function drawCatcher(x,feet,h,colors,gloveX,gloveY){
+ ellipse(x,feet+2,h*.34,h*.05,'#00000033');
+ const c=colors,skin='#e8b48c';
+ line(x-h*.10,feet-h*.30,x-h*.24,feet-h*.06,h*.09,c.pants);
+ line(x+h*.10,feet-h*.30,x+h*.24,feet-h*.06,h*.09,c.pants);
+ ctx.fillStyle=c.jersey;rr(x-h*.17,feet-h*.72,h*.34,h*.46,h*.08);ctx.fill();ctx.strokeStyle=c.trim;ctx.lineWidth=3;rr(x-h*.17,feet-h*.72,h*.34,h*.46,h*.08);ctx.stroke(); /* プロテクター */
+ circle(x,feet-h*.82,h*.085,skin);
+ ctx.fillStyle='#333';ctx.beginPath();ctx.arc(x,feet-h*.82,h*.10,Math.PI,0);ctx.closePath();ctx.fill();
+ line(x+h*.14,feet-h*.62,gloveX,gloveY,h*.06,c.jersey);
+ ellipse(gloveX,gloveY,h*.085,h*.10,'#8a5a2b');ellipse(gloveX,gloveY-h*.02,h*.055,h*.06,'#a06a35');
+}
+function banner(label,detail,scale){
+ const s=scale||1;
+ ctx.save();ctx.translate(W/2,H*.30);ctx.scale(s,s);
+ let fs=Math.min(42,W*.11);ctx.font='900 '+fs+'px system-ui';
+ const tw=ctx.measureText(label).width;if(tw>W*.92){fs*=W*.92/tw;ctx.font='900 '+fs+'px system-ui'}
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.lineWidth=8;ctx.strokeStyle='#0b1e33';ctx.strokeText(label,0,0);
+ ctx.fillStyle='#ffd94d';ctx.fillText(label,0,0);
+ if(detail){ctx.font='700 '+Math.min(17,W*.045)+'px system-ui';
+  ctx.lineWidth=5;ctx.strokeText(detail,0,fs*.95);
+  ctx.fillStyle='#fff';ctx.fillText(detail,0,fs*.95)}
+ ctx.restore();
+}
+
+/* ローカルのアニメーション状態 */
+let pitchAnim=null,swingAnimAt=0,swingKnown=false,mySwingDt=null,takenSeq=0;
+let resultAnim=null,soundedResult=0,caughtSeq=0;
+const contactAt=()=>pitchAnim&&S&&S.pitch?pitchAnim.start+WINDUP+S.pitch.flight:0;
+const RESULT_DUR={hr:3200,hit3:2800,hit2:2700,hit1:2500,out_ground:2400,out_fly:2400,out_line:2000,foul:1400};
+const isContactKind=k=>['hit1','hit2','hit3','hr','out_ground','out_fly','out_line','foul'].includes(k);
+
+function zoneFrame(cx,cy,cell,insideLeft){
+ ctx.strokeStyle='#ffffffcc';ctx.lineWidth=2;
+ ctx.strokeRect(cx-cell*1.5,cy-cell*1.5,cell*3,cell*3);
+ ctx.strokeStyle='#ffffff55';ctx.lineWidth=1;
+ [-.5,.5].forEach(o=>{ctx.beginPath();ctx.moveTo(cx+o*cell,cy-cell*1.5);ctx.lineTo(cx+o*cell,cy+cell*1.5);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx-cell*1.5,cy+o*cell);ctx.lineTo(cx+cell*1.5,cy+o*cell);ctx.stroke()});
+ ctx.fillStyle='#ffffff';ctx.font='800 11px system-ui';ctx.textAlign='center';
+ ctx.lineWidth=3;ctx.strokeStyle='#0b1e33';
+ ctx.strokeText(insideLeft?'内角':'外角',cx-cell*1.5,cy-cell*1.5-9);ctx.fillText(insideLeft?'内角':'外角',cx-cell*1.5,cy-cell*1.5-9);
+ ctx.strokeText(insideLeft?'外角':'内角',cx+cell*1.5,cy-cell*1.5-9);ctx.fillText(insideLeft?'外角':'内角',cx+cell*1.5,cy-cell*1.5-9);
+}
+function pitcherPose(now){
+ if(S&&S.turn==='pitching'&&pitchAnim){
+  const t=(now-pitchAnim.start)/WINDUP;
+  if(t<1)return{pose:'pitch_windup',p:clamp(t,0,1)};
+  return{pose:'pitch_follow',p:1};
+ }
+ if(S&&S.turn==='result')return{pose:'pitch_follow',p:1};
+ return{pose:'pitch_idle',p:0};
+}
+function batterPose(now){
+ if(swingAnimAt&&now-swingAnimAt<520)return{pose:'bat_swing',p:clamp((now-swingAnimAt)/170,0,1)};
+ return{pose:'bat_stance',p:0};
+}
+/* 打者視点: 捕手の後ろから。ボールが大きく迫ってくる */
+function drawBatterView(now){
+ stadium(H*.36);grass(H*.36);
+ line(W/2,H*.98,W*.01,H*.40,3,'#ffffff88');line(W/2,H*.98,W*.99,H*.40,3,'#ffffff88');
+ ellipse(W/2,H*.545,W*.17,H*.034,'#b98a5a'); /* マウンド */
+ ellipse(W/2,H*1.04,W*.58,H*.17,'#b98a5a'); /* ホーム周辺 */
+ ctx.fillStyle='#fff';ctx.save();ctx.translate(W/2,H*.965);ctx.rotate(0);
+ ctx.beginPath();ctx.moveTo(-16,-5);ctx.lineTo(16,-5);ctx.lineTo(16,3);ctx.lineTo(0,11);ctx.lineTo(-16,3);ctx.closePath();ctx.fill();ctx.restore();
+ const ph=H*.265,pFeet=H*.54;
+ const pp=pitcherPose(now);
+ drawPlayer(W/2,pFeet,ph,{colors:TEAM[pitSide()],pose:pp.pose,p:pp.p,number:'18'});
+ const cx=W*.52,cy=H*.50,cell=Math.min(W*.132,H*.108);
+ zoneFrame(cx,cy,cell,true);
+ /* ボール */
+ if(S.pitch&&(S.turn==='pitching'||S.turn==='result')&&pitchAnim){
+  const pitch=S.pitch,t=(now-pitchAnim.start-WINDUP)/pitch.flight;
+  const tx=cx+pitch.ax*cell,ty=cy-pitch.ay*cell;
+  if(t>=0){
+   const sx=W/2+ph*.15,sy=pFeet-ph*.88;
+   if(swingKnown&&t>=1&&(S.turn==='result'?isContactKind(S.result.kind):mySwingDt!==null&&Math.abs(mySwingDt)<230)){
+    const k=clamp((now-contactAt())/420,0,1);
+    const dirSign=S.result?Math.sign(S.result.dir||1):Math.sign(mySwingDt||1);
+    drawBall(tx+dirSign*k*W*.34,ty-k*H*.34,Math.max(3,Math.min(W,H)*.045*(1-k*.75)));
+   }else{
+    const p=clamp(t,0,1),pe=Math.pow(p,1.55);
+    let x=sx+(tx-sx)*pe,y=sy+(ty-sy)*pe,r=3+(Math.min(W,H)*.046-3)*Math.pow(p,2.1);
+    if(t>1){const k=clamp((t-1)/.16,0,1);x+=(cx-x)*k*.6;y+=(H*.90-y)*k;r*=1+k*.5;
+     ellipse(x,y+r*.4,r*1.15,r*1.3,'#8a5a2b');ellipse(x,y+r*.2,r*.75,r*.85,'#a06a35')}
+    ellipse(x,lerpY(pFeet,H*.95,pe),r*.9,r*.28,'#00000030');
+    for(let i=3;i>=1;i--){const q=clamp(p-i*.045,0,1),qe=Math.pow(q,1.55);
+     ctx.globalAlpha=.16;drawBall(sx+(tx-sx)*qe,sy+(ty-sy)*qe,Math.max(2,r*.75));ctx.globalAlpha=1}
+    drawBall(x,y,r);
+   }
+  }
+  if(S.turn==='result'&&S.result&&!isContactKind(S.result.kind)){
+   ctx.strokeStyle='#ffd94d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(tx,ty,cell*.34,0,Math.PI*2);ctx.stroke();
+  }
+ }
+ const bp=batterPose(now);
+ drawPlayer(W*.145,H*1.015,H*.60,{colors:TEAM[batSide()],pose:bp.pose,p:bp.p,helmet:true,flip:1});
+ if(S.turn==='result'&&S.result&&now>=resultAnim.start)
+  banner(S.result.label,S.result.detail,popScale(now-resultAnim.start));
+}
+const lerpY=(a,b,t)=>a+(b-a)*t;
+const popScale=el=>el<180?.6+.4*(1-Math.pow(1-el/180,2)):1;
+/* 投手視点: センターカメラ。右打者は画面右、内角も右 */
+function drawPitcherView(now){
+ stadium(H*.30);grass(H*.30);
+ ellipse(W/2,H*.705,W*.31,H*.095,'#b98a5a');
+ line(W/2,H*.68,W*.03,H*1.0,3,'#ffffff77');line(W/2,H*.68,W*.97,H*1.0,3,'#ffffff77');
+ ellipse(W*.22,H*1.03,W*.30,H*.10,'#a87c4e');
+ const cx=W/2,cy=H*.47,cell=Math.min(W*.50,240)/5;
+ /* 審判・捕手・打者 */
+ const gloveX=cx-(S.pitch?S.pitch.ax*cell*.7:0),gloveY=cy-(S.pitch?S.pitch.ay*cell*.7:-cell*1.0);
+ drawCatcher(cx,H*.705,H*.265,TEAM[pitSide()],gloveX,gloveY);
+ const bp=batterPose(now);
+ drawPlayer(cx+cell*2.95,H*.70,H*.365,{colors:TEAM[batSide()],pose:bp.pose,p:bp.p,helmet:true,flip:-1});
+ if(!(S.turn==='select'&&seat===pitSide()))zoneFrame(cx,cy,cell,false);
+ /* 投手（手前・背中） */
+ const ph=H*.485,pFeet=H*1.05,px=W*.22,pp=pitcherPose(now);
+ drawPlayer(px,pFeet,ph,{colors:TEAM[pitSide()],pose:pp.pose,p:pp.p,back:true,number:'18'});
+ /* ボール */
+ if(S.pitch&&(S.turn==='pitching'||S.turn==='result')&&pitchAnim){
+  const pitch=S.pitch,t=(now-pitchAnim.start-WINDUP)/pitch.flight;
+  const tx=cx-pitch.ax*cell,ty=cy-pitch.ay*cell;
+  if(t>=0){
+   const sx=px+ph*.20,sy=pFeet-ph*.84;
+   if(swingKnown&&t>=1&&S.turn==='result'&&isContactKind(S.result.kind)){
+    const k=clamp((now-contactAt())/420,0,1);
+    drawBall(tx-Math.sign(S.result.dir||1)*k*W*.30,ty-k*H*.30+ k*k*H*.22,4+k*13);
+   }else{
+    const p=clamp(t,0,1),pe=Math.pow(p,.78);
+    const x=sx+(tx-sx)*pe,y=sy+(ty-sy)*pe,r=ph*.032+(4.5-ph*.032)*pe;
+    ellipse(x,lerpY(H*.97,H*.70,pe),r*.9,r*.3,'#00000030');
+    drawBall(x,y,r);
+   }
+  }
+  if(S.turn==='result'&&S.result&&!isContactKind(S.result.kind)){
+   ctx.strokeStyle='#ffd94d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(tx,ty,cell*.34,0,Math.PI*2);ctx.stroke();
+  }
+  /* 球速表示 */
+  if(t>=0){ctx.fillStyle='#0b1e33cc';rr(10,10,104,30,8);ctx.fill();
+   ctx.fillStyle='#ffd94d';ctx.font='800 16px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillText(pitch.kmh+' km/h',62,26)}
+ }
+ if(S.turn==='result'&&S.result&&now>=resultAnim.start)
+  banner(S.result.label,S.result.detail,popScale(now-resultAnim.start));
+}
+/* 守備・走塁ビュー（打球の結果とチェンジ） */
+function basePos(n){
+ return[{x:W/2,y:H*.885},{x:W*.83,y:H*.615},{x:W/2,y:H*.405},{x:W*.17,y:H*.615},{x:W/2,y:H*.885}][n];
+}
+function pathPos(from,to,t){
+ const pts=[];let n=from;
+ pts.push(basePos(n===4?0:n));
+ while(n!==to){n=(n+1)%5;if(n===4&&to!==4)n=0;pts.push(basePos(n));if(pts.length>6)break}
+ const seg=pts.length-1,ft=clamp(t,0,1)*seg,i=Math.min(seg-1,Math.floor(ft)),f=ft-i;
+ return{x:lerpY(pts[i].x,pts[i+1].x,f),y:lerpY(pts[i].y,pts[i+1].y,f)};
+}
+function drawFieldView(now){
+ stadium(H*.24);grass(H*.24);
+ const home=basePos(0),b1=basePos(1),b2=basePos(2),b3=basePos(3);
+ line(home.x,home.y,-W*.05,H*.30,3,'#ffffff99');line(home.x,home.y,W*1.05,H*.30,3,'#ffffff99');
+ ctx.fillStyle='#b98a5a';ctx.beginPath();
+ ctx.moveTo(home.x,home.y);ctx.lineTo(b1.x,b1.y);ctx.lineTo(b2.x,b2.y);ctx.lineTo(b3.x,b3.y);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#37914f';ctx.beginPath();
+ const mx=W/2,my=H*.645;
+ [[home,.30],[b1,.30],[b2,.30],[b3,.30]].forEach(([pt],i)=>{
+  const x=mx+(pt.x-mx)*.72,y=my+(pt.y-my)*.72;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+ ctx.closePath();ctx.fill();
+ ellipse(mx,my,W*.075,H*.026,'#c49a68');
+ [b1,b2,b3].forEach(pt=>{ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(Math.PI/4);
+  ctx.fillStyle='#fff';ctx.fillRect(-6,-6,12,12);ctx.restore()});
+ ctx.fillStyle='#fff';ctx.beginPath();
+ ctx.moveTo(home.x-9,home.y-4);ctx.lineTo(home.x+9,home.y-4);ctx.lineTo(home.x+9,home.y+3);
+ ctx.lineTo(home.x,home.y+9);ctx.lineTo(home.x-9,home.y+3);ctx.closePath();ctx.fill();
+
+ const res=(S.turn==='result')?S.result:null;
+ const elapsed=res?now-resultAnim.start:0;
+ const dur=res?(RESULT_DUR[res.kind]||2000):2000;
+ /* 打球の落下点 */
+ let land=null,ballPos=null,ballR=5;
+ if(res&&isContactKind(res.kind)){
+  const depth={hit1:.52,hit2:.80,hit3:.95,hr:1.14,out_fly:.72,out_line:.46,out_ground:.40,foul:.55}[res.kind];
+  const ang=res.dir*Math.PI/180;
+  land={x:home.x+Math.sin(ang)*W*.62*depth,y:home.y-Math.cos(ang)*H*.66*depth};
+  const bt=clamp(elapsed/(dur*.5),0,1);
+  const arcH=res.kind==='out_ground'?H*.03:res.kind==='out_line'?H*.06:H*.20*depth;
+  if(bt<1){
+   ballPos={x:lerpY(home.x,land.x,bt),y:lerpY(home.y,land.y,bt)-Math.sin(bt*Math.PI)*arcH};
+   ellipse(lerpY(home.x,land.x,bt),lerpY(home.y,land.y,bt),6,2.4,'#00000035');
+  }else{
+   /* 守備が拾って送球 */
+   const tt=clamp((elapsed-dur*.5)/(dur*.32),0,1);
+   const target=res.kind.startsWith('out')?b1:(res.kind==='foul'?null:b2);
+   if(target&&tt>0&&tt<1)ballPos={x:lerpY(land.x,target.x,tt),
+     y:lerpY(land.y,target.y,tt)-Math.sin(tt*Math.PI)*H*.05};
+   else ballPos=land;
+  }
+  ballR=5.5;
+ }
+ /* 守備位置 */
+ const fh=H*.115;
+ const fielders=[
+  {x:mx,y:my+4},{x:home.x,y:home.y+8},
+  {x:b1.x-W*.045,y:b1.y-H*.02},{x:W*.63,y:H*.47},{x:W*.37,y:H*.47},{x:b3.x+W*.045,y:b3.y-H*.02},
+  {x:W*.20,y:H*.33},{x:W/2,y:H*.285},{x:W*.80,y:H*.33}];
+ if(land&&res.kind!=='hr'&&res.kind!=='foul'){
+  let best=6,bd=1e9;
+  fielders.forEach((f,i)=>{if(i<2)return;const d=Math.hypot(f.x-land.x,f.y-land.y);if(d<bd){bd=d;best=i}});
+  const k=clamp(elapsed/(dur*.55),0,1)*.92;
+  fielders[best]={x:lerpY(fielders[best].x,land.x,k),y:lerpY(fielders[best].y,land.y,k)};
+ }
+ const drawList=[];
+ fielders.forEach((f,i)=>drawList.push({y:f.y,fn:()=>drawPlayer(f.x,f.y,fh*(i===1?.8:1),
+  {colors:TEAM[pitSide()],pose:'field',flip:f.x<W/2?1:-1,number:i===0?'18':''})}));
+ /* 走者 */
+ if(res&&res.moves){
+  const mt=clamp((elapsed-300)/(dur*.72),0,1),ease=mt*mt*(3-2*mt);
+  const movedFrom=new Set(res.moves.map(m=>m.from));
+  res.basesBefore.forEach((on,i)=>{if(on&&!movedFrom.has(i+1)){const pt=basePos(i+1);
+   drawList.push({y:pt.y,fn:()=>drawPlayer(pt.x+12,pt.y-4,fh,{colors:TEAM[batSide()],pose:'field',helmet:true})})}});
+  res.moves.forEach(m=>{
+   let pt;
+   if(m.to===0)pt=pathPos(m.from,1,ease*.72); /* アウト: 一塁手前で止まる */
+   else pt=pathPos(m.from,m.to,ease);
+   const running=ease>0&&ease<1;
+   drawList.push({y:pt.y,fn:()=>drawPlayer(pt.x,pt.y,fh,
+    {colors:TEAM[batSide()],pose:running?'run':'field',p:elapsed/260,helmet:true,
+     flip:(m.from===0||m.from===1)?1:-1})});
+  });
+ }else if(S.bases){
+  S.bases.forEach((on,i)=>{if(on){const pt=basePos(i+1);
+   drawList.push({y:pt.y,fn:()=>drawPlayer(pt.x+12,pt.y-4,fh,{colors:TEAM[batSide()],pose:'field',helmet:true})})}});
+  drawList.push({y:home.y,fn:()=>drawPlayer(home.x-W*.075,home.y,fh*1.05,
+   {colors:TEAM[batSide()],pose:'bat_stance',helmet:true,flip:1})});
+ }
+ drawList.sort((a,b)=>a.y-b.y).forEach(d=>d.fn());
+ if(ballPos)drawBall(ballPos.x,ballPos.y,ballR);
+ if(res&&elapsed>=0)banner(res.label,res.detail,popScale(elapsed));
+ else if(S.turn==='change'&&S.banner){
+  const[main,sub]=S.banner.split('\n');banner(main,sub,1);
+ }else if(S.phase==='done'){
+  banner(S.winner==='draw'?'引き分け':(S.winner===seat?'勝った！🎉':'負けた…'),
+   S.p.A.name+' '+S.runs.A+' - '+S.runs.B+' '+S.p.B.name,1);
+ }
+}
+function frame(now){
+ if(ctx&&S&&seat){
+  if(cv.width!==cv.clientWidth*devicePixelRatio||cv.height!==cv.clientHeight*devicePixelRatio)resize();
+  /* 見送りの自動送信 */
+  if(S.phase==='play'&&S.turn==='pitching'&&seat===batSide()&&pitchAnim&&S.pitch&&
+     mySwingDt===null&&takenSeq!==S.pitch.seq&&now>contactAt()+200){
+   takenSeq=S.pitch.seq;doAct({k:'take',seq:S.pitch.seq});
+  }
+  if(S.turn==='pitching'&&pitchAnim&&S.pitch&&now>=contactAt()&&caughtSeq!==S.pitch.seq){
+   caughtSeq=S.pitch.seq;if(!swingKnown)sCatch();
+  }
+  if(S.turn==='result'&&S.result&&resultAnim&&now>=resultAnim.start&&soundedResult!==S.result.seq){
+   soundedResult=S.result.seq;const k=S.result.kind;
+   if(isContactKind(k)){sCrack();if(k.startsWith('hit')||k==='hr'||S.result.scored)setTimeout(sCheer,180);
+    if(k==='hr'&&navigator.vibrate)navigator.vibrate([60,40,120])}
+   else if(k==='ball'||k==='strike_look'||k==='strike_swing')sCall();
+   else sCheer();
+  }
+  const res=S.turn==='result'?S.result:null;
+  if(S.phase==='wait'||S.phase==='ready'||S.phase==='done'||S.turn==='change')drawFieldView(now);
+  else if(res&&now<resultAnim.start){ /* 相手の画面で球が届くまで投球シーンを続ける */
+   if(seat===batSide())drawBatterView(now);else drawPitcherView(now);
+  }
+  else if(res&&(isContactKind(res.kind)||res.label==='四球！'))drawFieldView(now);
+  else if(seat===batSide())drawBatterView(now);
+  else drawPitcherView(now);
+ }
+ requestAnimationFrame(frame);
+}
+function resize(){
+ if(!cv)return;
+ const r=cv.getBoundingClientRect();if(!r.width)return;
+ W=r.width;H=r.height;
+ cv.width=Math.round(W*devicePixelRatio);cv.height=Math.round(H*devicePixelRatio);
+ ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+}
+
+/* ---------- 画面（DOM） ---------- */
+let selTx=1,selTy=-1,selSp=1;
+function applyState(){
+ if(!S)return;
+ const now=performance.now();
+ if(S.pitch&&(!pitchAnim||pitchAnim.seq!==S.pitch.seq)){
+  pitchAnim={seq:S.pitch.seq,start:S.turn==='result'?now-WINDUP-S.pitch.flight:now};
+  mySwingDt=null;swingKnown=false;swingAnimAt=0;
+ }
+ if(S.result&&(!resultAnim||resultAnim.seq!==S.result.seq)){
+  resultAnim={seq:S.result.seq,
+   start:(seat&&seat===pitSide()&&pitchAnim)?Math.max(now,contactAt()+50):now};
+ }
+ renderUI();
+}
+function dotsHtml(){
+ const d=(n,max,cls)=>{let s='';for(let i=0;i<max;i++)s+='<span class="'+(i<n?cls:'off')+'">●</span>';return s};
+ return 'B '+d(S.balls,4,'bdot')+'　S '+d(S.strikes,3,'sdot')+'　O '+d(S.outs,3,'odot');
+}
+function renderUI(){
+ if(typeof document==='undefined'||!S||!seat)return;
+ const me=seat,bat=batSide(),pit=pitSide();
+ $('nmA').textContent=S.p.A.name+(me==='A'?' ★':'');
+ $('nmB').textContent=S.p.B?S.p.B.name+(me==='B'?' ★':''):'相手待ち';
+ $('rowA').classList.toggle('bat',S.phase==='play'&&bat==='A');
+ $('rowB').classList.toggle('bat',S.phase==='play'&&bat==='B');
+ ['A','B'].forEach(sd=>{for(let i=0;i<3;i++)
+  $(sd.toLowerCase()+(i+1)).textContent=S.score[sd][i]===null?'':S.score[sd][i];
+  $(sd.toLowerCase()+'R').textContent=S.runs[sd]});
+ $('inn').textContent=S.phase==='done'?'試合終了':
+  (S.phase==='play'||S.turn==='change')?S.inning+'回'+(S.half==='top'?'表':'裏'):'開始前';
+ $('dots').innerHTML=dotsHtml();
+ $('order').textContent=S.phase==='play'?S.order[bat]+'番打者・投手'+S.pitchCount[pit]+'球':'';
+ const msg=$('msg'),sub=$('submsg'),actBtn=$('act');
+ const myTurnPitch=S.phase==='play'&&S.turn==='select'&&me===pit;
+ $('grid').classList.toggle('hidden',!myTurnPitch);
+ $('gl-out').classList.toggle('hidden',!myTurnPitch);
+ $('gl-in').classList.toggle('hidden',!myTurnPitch);
+ $('speedrow').classList.toggle('hidden',!myTurnPitch);
+ $('throw').classList.toggle('hidden',!myTurnPitch);
+ const showSwing=S.phase==='play'&&me===bat&&(S.turn==='select'||S.turn==='pitching');
+ $('swing').classList.toggle('hidden',!showSwing);
+ $('swing').disabled=S.turn!=='pitching';
+ $('swing').textContent=S.turn==='pitching'?'スイング！':'相手の投球待ち…';
+ $('qb2').classList.toggle('hidden',!(S.phase==='wait'&&!cpuMode));
+ actBtn.classList.add('hidden');sub.textContent='';
+ if(S.phase==='wait'){
+  msg.textContent='相手の入室待ち…';
+  sub.textContent='QRコードか合言葉を相手に伝えてね\nあなたは先攻（表）です';
+ }else if(S.phase==='ready'){
+  msg.textContent='2人そろいました！';
+  sub.textContent='あなたは'+(me==='A'?'先攻（表）':'後攻（裏）')+'です。3回裏まで！';
+  actBtn.textContent='プレイボール！';actBtn.classList.remove('hidden');
+ }else if(S.phase==='done'){
+  msg.textContent=S.winner==='draw'?'引き分け！':S.winner===me?'あなたの勝ち！🎉':'相手の勝ち…';
+  sub.textContent=S.p.A.name+' '+S.runs.A+' - '+S.runs.B+' '+S.p.B.name;
+  actBtn.textContent='もう一度あそぶ';actBtn.classList.remove('hidden');
+ }else if(S.turn==='change'){
+  msg.textContent='チェンジ！';
+  sub.textContent=S.inning+'回'+(S.half==='top'?'表':'裏')+'、'+(me===bat?'あなたの攻撃':'あなたの守備');
+ }else if(S.turn==='result'&&S.result){
+  msg.textContent=S.result.label;sub.textContent=S.result.detail;
+ }else if(S.turn==='pitching'){
+  msg.textContent=me===bat?'来るよ…タイミングよくタップ！':'投げた！';
+  sub.textContent=me===bat?'ボール球は見送ればボール':'打者のスイングを待っています';
+ }else if(myTurnPitch){
+  msg.textContent='あなたは投手。コースと球速を選ぼう';
+  sub.textContent=S.repeat>=1?'同じコースが続いてる。読まれやすいよ！':
+   '中央の3×3がストライクゾーン。際を狙うほど打たれにくいけど、ずれるとボールや甘い球に';
+ }else{
+  msg.textContent='あなたは打者。相手がコースを選んでいます';
+  sub.textContent='ど真ん中を完璧に捉えればホームラン！';
+ }
+}
+function buildGrid(){
+ const g=$('grid');g.innerHTML='';
+ for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+  const tx=2-col,ty=2-row,b=document.createElement('button');
+  b.dataset.tx=tx;b.dataset.ty=ty;
+  if(Math.abs(tx)<=1&&Math.abs(ty)<=1)b.className='zone';
+  b.setAttribute('aria-label',courseName(tx,ty));
+  b.onclick=()=>{selTx=tx;selTy=ty;refreshSel();tone(660,660,0,.06,'triangle',.08)};
+  g.appendChild(b);
+ }
+ refreshSel();
+}
+function buildSpeeds(){
+ const r=$('speedrow');r.innerHTML='';
+ SPEEDS.forEach((s,i)=>{
+  const b=document.createElement('button');b.className='speed';b.dataset.sp=i;
+  b.innerHTML=s.name+'<small>'+s.kmh+'km/h</small>';
+  b.onclick=()=>{selSp=i;refreshSel();tone(660,660,0,.06,'triangle',.08)};
+  r.appendChild(b);
+ });
+ refreshSel();
+}
+function refreshSel(){
+ document.querySelectorAll('#grid button').forEach(b=>
+  b.classList.toggle('sel',+b.dataset.tx===selTx&&+b.dataset.ty===selTy));
+ document.querySelectorAll('#speedrow button').forEach(b=>
+  b.classList.toggle('sel',+b.dataset.sp===selSp));
+}
+function doAct(a){
+ if(!S||!seat)return;
+ if(!isGuest)act(a,seat);
+ else conns.forEach(c=>c.open&&c.send({t:'act',uid,a}));
+}
+function trySwing(){
+ unlock();
+ if(!S||S.phase!=='play'||S.turn!=='pitching'||seat!==batSide()||!pitchAnim||!S.pitch)return;
+ if(mySwingDt!==null)return;
+ const now=performance.now(),dt=Math.round(now-contactAt());
+ if(dt<-S.pitch.flight+70)return; /* リリース前のタップは無効 */
+ mySwingDt=dt;swingKnown=true;swingAnimAt=now;sSwing();
+ doAct({k:'swing',seq:S.pitch.seq,dt});
+}
+
+/* ---------- 通信（speedcdと同じPeerJS方式: 先に入った人がホスト） ---------- */
+let peer=null,conns=[],isGuest=false,hostId='',retry=0,leaving=true,timer=null,pendingHello=null;
+function err(m){$('err').textContent=m}
+function qr(el,text,size){el.innerHTML='';if(typeof QRCode==='undefined'){el.style.display='none';return}try{new QRCode(el,{text,width:size,height:size,colorDark:'#000',colorLight:'#fff',correctLevel:QRCode.CorrectLevel.M})}catch(e){}}
+function attach(c){
+ c.on('open',()=>{if(!conns.includes(c))conns.push(c);retry=0;c.send({t:'hello',uid,name:myName})});
+ c.on('data',d=>{if(d&&d.t==='hello')c._uid=d.uid;if(d&&d.t)recv(d)});
+ const gone=()=>{conns=conns.filter(x=>x!==c);if(isGuest&&!leaving)reopen()};
+ c.on('close',gone);c.on('error',gone);
+}
+function reopen(){if(leaving)return;
+ if(++retry>20){leave();err('接続できませんでした。時間をおいて入り直してください');return}
+ $('msg').textContent='接続中…';clearTimeout(timer);timer=setTimeout(startPeer,2000);
+}
+function startPeer(){if(leaving)return;
+ try{peer&&peer.destroy()}catch(e){}
+ conns=[];isGuest=false;const p=new Peer(hostId);peer=p;
+ p.on('open',()=>{if(peer!==p)return;setTimeout(()=>{
+  if(!S&&peer===p&&!leaving){S=freshState({A:{id:uid,name:myName}});setSeat();applyState();
+   if(pendingHello){const h=pendingHello;pendingHello=null;recv(h)}}},1500)});
+ p.on('connection',attach);
+ p.on('disconnected',()=>{if(!p.destroyed)p.reconnect()});
+ p.on('error',e=>{if(peer!==p)return;
+  if(e.type==='unavailable-id'){p.destroy();asGuest()}
+  else if(e.type!=='peer-unavailable')reopen()});
+}
+function asGuest(){isGuest=true;const g=new Peer();peer=g;
+ g.on('open',()=>{if(peer===g)attach(g.connect(hostId,{reliable:true}))});
+ g.on('error',()=>{if(peer===g)reopen()});
+ g.on('disconnected',()=>{if(!g.destroyed)g.reconnect()});
+}
+function showGame(roomText){
+ $('room').textContent=roomText;
+ $('lobby').classList.add('hidden');$('game').classList.remove('hidden');
+ resize();
+}
+function join(){
+ const code=$('code').value.trim().toLowerCase();
+ myName=$('name').value.trim()||'プレイヤー';
+ if(!code)return err('合言葉を入力してください');
+ if(typeof Peer==='undefined')return err('通信ライブラリを読み込めませんでした。再読み込みしてください');
+ err('');cpuMode=false;S=null;seat=null;pitchAnim=null;resultAnim=null;
+ leaving=false;retry=0;pendingHello=null;hostId='baseball-'+hash(code);
+ showGame('合言葉：'+code);
+ $('msg').textContent='接続中…';
+ qr($('qb2'),APP_URL+'?r='+encodeURIComponent(code),84);
+ startPeer();
+}
+function joinCPU(){
+ myName=$('name').value.trim()||'プレイヤー';
+ err('');cpuMode=true;isGuest=false;leaving=false;
+ S=freshState({A:{id:uid,name:myName},B:{id:'cpu',name:'CPU'}});
+ S.phase='ready';seat='A';pitchAnim=null;resultAnim=null;
+ showGame('CPU対戦（あなたは先攻）');
+ applyState();
+}
+function recv(d){
+ if(d.t==='hello'){
+  if(!S){pendingHello=d;return}
+  if(!seat||d.uid===uid)return;
+  if(!S.p.B&&S.p.A.id!==d.uid){
+   if(seat==='A')push({p:{...S.p,B:{id:d.uid,name:d.name}},phase:'ready'});
+  }else send();
+ }
+ else if(d.t==='act'){if(isGuest||!S||!S.p.B)return;
+  const sd=S.p.A.id===d.uid?'A':(S.p.B.id===d.uid?'B':null);if(sd)act(d.a,sd)}
+ else if(d.t==='swing'){swingKnown=true;swingAnimAt=performance.now();sSwing()}
+ else if(d.t==='state'&&d.S){
+  if(S&&d.S.v<=S.v)return;
+  S=d.S;setSeat();
+  if(!seat){if(S.p.B){leave();err('この部屋は満員です')}return}
+  applyState();
+ }
+}
+function leave(){
+ leaving=true;clearTimeout(timer);clearTimeout(hostTimer);
+ clearTimeout(pitchTimeout);clearTimeout(cpuTimer);
+ try{peer&&peer.destroy()}catch(e){}
+ peer=null;conns=[];S=null;seat=null;cpuMode=false;pitchAnim=null;resultAnim=null;
+ $('game').classList.add('hidden');$('lobby').classList.remove('hidden');
+}
+
+/* ---------- 初期化 ---------- */
+if(typeof document!=='undefined'){
+ cv=$('cv');ctx=cv.getContext('2d');
+ buildGrid();buildSpeeds();
+ $('join').onclick=()=>{unlock();join()};
+ $('cpubtn').onclick=()=>{unlock();joinCPU()};
+ $('leave').onclick=leave;
+ $('act').onclick=()=>{unlock();doAct({k:'start'})};
+ $('throw').onclick=()=>{unlock();doAct({k:'pitch',tx:selTx,ty:selTy,sp:selSp})};
+ $('swing').addEventListener('pointerdown',e=>{e.preventDefault();trySwing()});
+ cv.addEventListener('pointerdown',e=>{e.preventDefault();trySwing()});
+ ['pointerdown','touchend','click','keydown'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
+ $('snd').textContent=mute?'🔇':'🔊';
+ $('snd').onclick=()=>{mute=!mute;try{localStorage.setItem('pb_mute',mute?'1':'0')}catch(e){}
+  $('snd').textContent=mute?'🔇':'🔊';unlock()};
+ ['code','name'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')join()}));
+ addEventListener('resize',resize);
+ ['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault()));
+ document.addEventListener('touchmove',e=>{
+  if(!$('lobby').classList.contains('hidden'))return;
+  e.preventDefault()},{passive:false});
+ let lastTE=0;document.addEventListener('touchend',e=>{
+  const n=Date.now();
+  if(n-lastTE<350&&!/^(INPUT|TEXTAREA|SUMMARY)$/.test(e.target.tagName))e.preventDefault();
+  lastTE=n},{passive:false});
+ qr($('qb1'),APP_URL,130);
+ try{
+  const q=new URLSearchParams(location.search);
+  if(q.get('r'))$('code').value=q.get('r');
+  if(q.get('cpu')){joinCPU();setTimeout(()=>doAct({k:'start'}),350)}
+  const shot=q.get('shot');
+  if(shot){ /* 画面確認用 */
+   cpuMode=true;isGuest=false;leaving=false;myName='プレイヤー';
+   S=freshState({A:{id:uid,name:'プレイヤー'},B:{id:'cpu',name:'CPU'}});
+   S.phase='play';S.score.A[0]=2;S.score.B[0]=1;S.score.A[1]=0;S.runs={A:2,B:1};
+   S.inning=2;S.outs=1;S.balls=2;S.strikes=1;S.bases=[true,false,true];
+   seat='A';
+   if(shot==='pitcher'){S.half='bottom';S.score.B[1]=0}
+   if(shot==='field'||shot==='result'){
+    S.half='top';S.turn='result';
+    S.pitch={seq:1,tx:0,ty:0,ax:.1,ay:.2,sp:1,kmh:138,flight:920,repeat:0};S.pitchSeq=1;
+    S.result={seq:1,kind:'hit2',label:'ツーベースヒット！',detail:'2点入った！（138km/h ど真ん中）',
+     dir:24,basesBefore:[true,false,true],moves:[{from:3,to:4},{from:1,to:4},{from:0,to:2}],
+     scored:2,ax:.1,ay:.2,kmh:138,dt:12};
+    resultAnim={seq:1,start:performance.now()-900};
+   }
+   showGame('画面確認');applyState();
+   if(shot==='field'||shot==='result')resultAnim={seq:1,start:performance.now()-900};
+  }
+ }catch(e){}
+ resize();
+ requestAnimationFrame(frame);
+}
+if(typeof module!=='undefined'&&module.exports){
+ module.exports={judgeSwing,SPEEDS,freshState,act,advance,startGame,resolvePitch,
+  courseName,inZone,advanceRunners,
+  getS:()=>S,setS:(s,sd)=>{S=s;seat=sd},setCpu:v=>{cpuMode=v}};
+}
+</script></body></html>
