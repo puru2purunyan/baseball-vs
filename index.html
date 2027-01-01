@@ -37,10 +37,10 @@ button.sub{background:transparent;color:var(--mut);font-size:13px;padding:5px 8p
 #count .inn{font-weight:800;font-size:14px;color:var(--acc)}
 #count .dots{letter-spacing:1px;font-size:10.5px;white-space:nowrap}
 .bdot{color:#3ddc84}.sdot{color:#ffd94d}.odot{color:#ff6b5e}.off{color:#33506e}
-#bases{position:relative;width:30px;height:23px;flex:none}
-#bases i{position:absolute;width:9px;height:9px;transform:rotate(45deg);border:1.5px solid var(--mut);background:transparent}
+#bases{position:relative;width:36px;height:27px;flex:none}
+#bases i{position:absolute;width:10px;height:10px;transform:rotate(45deg);border:1.5px solid var(--mut);background:transparent}
 #bases i.on{background:var(--acc);border-color:var(--acc)}
-#bases .b2{left:10px;top:0}#bases .b3{left:0;top:10px}#bases .b1{left:20px;top:10px}
+#bases .b2{left:13px;top:0}#bases .b3{left:0;top:13px}#bases .b1{left:26px;top:13px}
 #countrow{display:flex;align-items:center;gap:6px}
 /* ステージ */
 #stage{position:relative;flex:1;min-height:0;margin:0 8px;border-radius:14px;overflow:hidden;background:#79b5e8;box-shadow:0 4px 18px #0007}
@@ -916,6 +916,11 @@ function renderUI(){
  $('inn').textContent=S.phase==='done'?'試合終了':
   (S.phase==='play'||S.turn==='change')?S.inning+'回'+(S.half==='top'?'表':'裏'):'開始前';
  $('dots').innerHTML=dotsHtml();
+ /* ランナー表示: 結果アニメ中は打つ前の塁状況、終わったら新しい状況 */
+ const dispBases=(S.turn==='result'&&S.result&&S.result.basesBefore)?S.result.basesBefore:S.bases;
+ document.querySelector('#bases .b1').classList.toggle('on',!!dispBases[0]);
+ document.querySelector('#bases .b2').classList.toggle('on',!!dispBases[1]);
+ document.querySelector('#bases .b3').classList.toggle('on',!!dispBases[2]);
  $('order').textContent=S.phase==='play'?S.order[bat]+'番打者・投手'+S.pitchCount[pit]+'球':'';
  const msg=$('msg'),sub=$('submsg'),actBtn=$('act');
  const myTurnPitch=S.phase==='play'&&S.turn==='select'&&me===pit;
