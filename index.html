@@ -66,7 +66,10 @@ button.sub{background:transparent;color:var(--mut);font-size:13px;padding:5px 8p
 .ptype.sel{background:var(--acc);color:#241600;border-color:#fff}
 .ptype small{display:block;font-size:8.5px;white-space:nowrap;font-weight:600;opacity:.75}
 #throw{font-size:19px;padding:14px 44px;border-radius:14px;box-shadow:0 4px 0 #b57a00}
-#swing{font-size:20px;padding:18px 0;width:min(88%,340px);border-radius:16px;background:linear-gradient(180deg,#ff8fb0,#ff5f8f);color:#fff;box-shadow:0 5px 0 #c23a63}
+#batgrid{position:absolute;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:2px;z-index:4}
+#batgrid button{background:#ffffff12;border:1.5px solid #ffffff50;border-radius:6px;padding:0;touch-action:none}
+#batgrid button:active{background:#ffd94d66}
+#batgrid button.tapped{background:#ffd94daa}
 #act{font-size:17px;padding:14px 36px}
 #qb2{padding:5px}
 </style></head><body>
@@ -82,7 +85,7 @@ button.sub{background:transparent;color:var(--mut);font-size:13px;padding:5px 8p
  <details><summary>ルール</summary>
  先に入った人が先攻（表）、あとから入った人が後攻（裏）です。3回裏まで戦い、後攻が勝ち越したらサヨナラで終了します。<br>
  投手は5×5のコース（中央の3×3がストライクゾーン）と球種5種（ストレート・スライダー・カーブ・フォーク・シュート）、球速3種を選んで「投げる」を押します。球種ごとに軌道が曲がり、変化球は球速が少し落ちる代わりにタイミングが取りにくくなります。狙った所から少しずれることもあります。同じコースを続けると打者に読まれやすくなります。<br>
- 打者は画面か「スイング！」ボタンをタイミングよくタップ。打者画面のストライクゾーン真ん中の★はタイミングの目印で、★の記号が小さくなって線の星と同じ大きさになった瞬間がジャストタイミングです。早いと引っ張ってレフト方向、遅いとライト方向へ飛びます。ど真ん中を完璧に捉えればホームラン！ボール球は見送ればボールです。<br>
+ 打者はストライクゾーンの9マスからボールの来るマスをタップしてスイングします。打者画面のストライクゾーン真ん中の★はタイミングの目印で、★の記号が小さくなって線の星と同じ大きさになった瞬間がジャストタイミングです。高さが違うマスをタップすると必ず空振り、横に1マスずれるとファールになりやすくなります。早いと引っ張ってレフト方向、遅いとライト方向へ飛びます。ど真ん中を完璧に捉えればホームラン！ボール球は見送ればボールです。<br>
  ヒット・四球・三振・併殺・犠牲フライなど、走者の進塁と守備は自動で判定します。
  </details>
 </div>
@@ -105,6 +108,7 @@ button.sub{background:transparent;color:var(--mut);font-size:13px;padding:5px 8p
   <div class="glabel hidden" id="gl-out">外角</div>
   <div class="glabel hidden" id="gl-in">内角</div>
   <div id="grid" class="hidden"></div>
+  <div id="batgrid" class="hidden"></div>
  </div>
  <div id="panel">
   <div id="msg">接続中…</div>
@@ -113,7 +117,6 @@ button.sub{background:transparent;color:var(--mut);font-size:13px;padding:5px 8p
   <div class="row hidden" id="typerow"></div>
   <div class="row hidden" id="speedrow"></div>
   <button id="throw" class="hidden">⚾ 投げる</button>
-  <button id="swing" class="hidden">スイング！</button>
   <button id="act" class="hidden"></button>
  </div>
 </div>
@@ -183,8 +186,22 @@ const courseName=(px,py)=>{
  return h+(v?'の'+v:'')};
 const inZone=(px,py)=>Math.abs(px)<=1.5&&Math.abs(py)<=1.5;
 
-/* スイング判定: dt=理想のミート時刻との差(ms)。早い=マイナス */
-function judgeSwing(pitch,dt){
+/* スイング判定: dt=理想のミート時刻との差(ms)。早い=マイナス
+   aim={x,y} 狙ったマス（各-1..1）。高さ違いは必ず空振り、横1マス違いはファール補正強め */
+function judgeSwing(pitch,dt,aim){
+ if(aim){
+  const cellX=clamp(Math.round(pitch.ax),-2,2),cellY=clamp(Math.round(pitch.ay),-2,2);
+  if(aim.y!==cellY)return{kind:'strike_swing',dir:0,q:-1,aimMiss:'height'};
+  const dx=Math.abs(aim.x-cellX);
+  if(dx>=2)return{kind:'strike_swing',dir:0,q:-1,aimMiss:'far'};
+  if(dx===1){
+   const type=TYPES[pitch.type||0];
+   const win=SPEEDS[pitch.sp].window*type.windowMul;
+   if(Math.abs(dt)>win*1.7)return{kind:'strike_swing',dir:0,q:-1,aimMiss:'one'};
+   return Math.random()<.85?{kind:'foul',dir:dt<0?-58:58,q:.3,aimMiss:'one'}
+     :{kind:'strike_swing',dir:0,q:-1,aimMiss:'one'};
+  }
+ }
  const d=Math.hypot(pitch.ax,pitch.ay);
  /* ど真ん中ほど打ちやすく、ゾーン外は急に打ちにくくなる */
  const hittable=1.15-.25*d-Math.max(0,d-1.5)*.55;
@@ -252,7 +269,13 @@ function cpuBatPlan(pitch){ /* CPU打者: スイングするかとタイミン�
  if(S.balls===3)pSwing-=.3;
  if(Math.random()>clamp(pSwing,.03,.97))return null; /* 見送り */
  const sigma=([80,94,110][pitch.sp]+d*9-Math.min(pitch.repeat,3)*9)*TYPES[pitch.type||0].cpuSigmaMul;
- return gauss()*sigma*1.35;
+ /* 狙うマス: だいたい当てるが、たまに横・高さを外す */
+ let aimX=clamp(Math.round(pitch.ax),-1,1),aimY=clamp(Math.round(pitch.ay),-1,1);
+ const errP=.16+(pitch.type?0.07:0)+pitch.sp*.03;
+ const er=Math.random();
+ if(er<errP*.62)aimX=clamp(aimX+(Math.random()<.5?-1:1),-1,1);
+ else if(er<errP)aimY=clamp(aimY+(Math.random()<.5?-1:1),-1,1);
+ return{dt:gauss()*sigma*1.35,aim:{x:aimX,y:aimY}};
 }
 
 /* 走者の進塁を計算する。moves:[{from,to}] to=4は得点、to=0はアウト */
@@ -303,17 +326,18 @@ function act(a,sd){ /* 判定はホストのみ */
   clearTimeout(pitchTimeout);
   pitchTimeout=setTimeout(()=>{if(S&&S.turn==='pitching'&&S.pitch&&S.pitch.seq===pitch.seq)resolvePitch(null)},WINDUP+pitch.flight+3000);
   if(cpuMode&&batSide()==='B'){
-   const dt=cpuBatPlan(pitch);
+   const plan=cpuBatPlan(pitch);
    setTimeout(()=>{if(!S||S.turn!=='pitching'||!S.pitch||S.pitch.seq!==pitch.seq)return;
-    if(dt===null)resolvePitch(null);else{relaySwing();resolvePitch(dt)}},
-    WINDUP+pitch.flight+(dt===null?220:Math.max(-pitch.flight+80,dt))+60);
+    if(plan===null)resolvePitch(null);else{relaySwing();resolvePitch(plan.dt,plan.aim)}},
+    WINDUP+pitch.flight+(plan===null?220:Math.max(-pitch.flight+80,plan.dt))+60);
   }
   return;
  }
  if(a.k==='swing'||a.k==='take'){
   if(S.turn!=='pitching'||sd!==batSide()||!S.pitch||a.seq!==S.pitch.seq)return;
   if(a.k==='swing')relaySwing();
-  resolvePitch(a.k==='swing'?clamp(a.dt,-900,600):null);
+  const aim=a.k==='swing'?{x:clamp(Math.round(a.aimX||0),-1,1),y:clamp(Math.round(a.aimY||0),-1,1)}:null;
+  resolvePitch(a.k==='swing'?clamp(a.dt,-900,600):null,aim);
  }
 }
 function relaySwing(){ /* 相手の画面でもバットを振らせる */
@@ -321,13 +345,13 @@ function relaySwing(){ /* 相手の画面でもバットを振らせる */
  const pitId=S&&S.p[pitSide()]?S.p[pitSide()].id:null;
  conns.forEach(c=>{if(c.open&&c._uid===pitId)c.send({t:'swing'})});
 }
-function resolvePitch(dt){ /* dt=null は見送り */
+function resolvePitch(dt,aim){ /* dt=null は見送り */
  if(!S||S.turn!=='pitching'||!S.pitch)return;
  clearTimeout(pitchTimeout);
  const pitch=S.pitch,bat=batSide();
  let out;
  if(dt===null)out={kind:inZone(pitch.ax,pitch.ay)?'strike_look':'ball',dir:0};
- else out=judgeSwing(pitch,dt);
+ else out=judgeSwing(pitch,dt,aim);
  let{outs,balls,strikes}=S,bases=S.bases.slice(),moves=[],scored=0;
  let label='',detail='',newBatter=false;
  const basesBefore=S.bases.slice();
@@ -371,6 +395,9 @@ function resolvePitch(dt){ /* dt=null は見送り */
  const pitchDesc=TYPES[pitch.type||0].name+' '+pitch.kmh+'km/h '+courseName(pitch.ax,pitch.ay);
  if(!detail)detail=pitchDesc;
  else detail+='（'+pitchDesc+'）';
+ if(out.aimMiss==='height')detail+=' 高さ違い！';
+ else if(out.aimMiss==='one')detail+=' 横に1マス違い';
+ else if(out.aimMiss==='far')detail+=' 狙いが遠い';
  if(dt!==null){const ad=Math.abs(dt);
   detail+=ad<=25?' ★★★ジャスト！':ad<=55?' ★★いいタイミング':
    ad<=95?' ★少し'+(dt<0?'早い':'遅い'):' '+(dt<0?'早い':'遅い')}
@@ -619,8 +646,8 @@ function drawTimingStar(now,x,y,cell){
   ctx.shadowBlur=0;
   drawLine(t>.82?'#fff3b0':'#ffffff');
   ctx.font='800 12px system-ui';ctx.lineWidth=3;ctx.strokeStyle='#0b1e33';
-  ctx.strokeText('★が線の星と同じ大きさでタップ！',x,y+cell*1.5+16);
-  ctx.fillStyle='#fff';ctx.fillText('★が線の星と同じ大きさでタップ！',x,y+cell*1.5+16);
+  ctx.strokeText('線の星と同じ大きさでタップ！',x,y+cell*1.5+16);
+  ctx.fillStyle='#fff';ctx.fillText('線の星と同じ大きさでタップ！',x,y+cell*1.5+16);
  }else{ /* 通過後: 一瞬光って消える */
   const k=clamp((t-1)*S.pitch.flight/260,0,1);
   ctx.globalAlpha=1-k;
@@ -884,6 +911,10 @@ function resize(){
  W=r.width;H=r.height;
  cv.width=Math.round(W*devicePixelRatio);cv.height=Math.round(H*devicePixelRatio);
  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ const bg=$('batgrid');
+ if(bg){const cell=Math.min(W*.132,H*.108),size=cell*3;
+  bg.style.left=(W*.52-size/2)+'px';bg.style.top=(H*.50-size/2)+'px';
+  bg.style.width=size+'px';bg.style.height=size+'px'}
 }
 
 /* ---------- 画面（DOM） ---------- */
@@ -932,10 +963,9 @@ function renderUI(){
  $('typerow').classList.toggle('hidden',!myTurnPitch);
  $('speedrow').classList.toggle('hidden',!myTurnPitch);
  $('throw').classList.toggle('hidden',!myTurnPitch);
- const showSwing=S.phase==='play'&&me===bat&&(S.turn==='select'||S.turn==='pitching');
- $('swing').classList.toggle('hidden',!showSwing);
- $('swing').disabled=S.turn!=='pitching';
- $('swing').textContent=S.turn==='pitching'?'★ スイング！':'相手の投球待ち…';
+ const showBatGrid=S.phase==='play'&&me===bat&&(S.turn==='select'||S.turn==='pitching');
+ $('batgrid').classList.toggle('hidden',!showBatGrid);
+ $('panel').style.minHeight=(S.phase==='play'&&me===bat)?'104px':'';
  $('qb2').classList.toggle('hidden',!(S.phase==='wait'&&!cpuMode));
  actBtn.classList.add('hidden');sub.textContent='';
  if(S.phase==='wait'){
@@ -955,15 +985,24 @@ function renderUI(){
  }else if(S.turn==='result'&&S.result){
   msg.textContent=S.result.label;sub.textContent=S.result.detail;
  }else if(S.turn==='pitching'){
-  msg.textContent=me===bat?'来るよ…タイミングよくタップ！':'投げた！';
-  sub.textContent=me===bat?'★が線の星と同じ大きさになったらタップ！見送ればボール':'打者のスイングを待っています';
+  msg.textContent=me===bat?'来るよ…ボールの来るマスをタップ！':'投げた！';
+  sub.textContent=me===bat?'線の星と同じ大きさでタップ！高さ違いは当たらない':'打者のスイングを待っています';
  }else if(myTurnPitch){
   msg.textContent='あなたは投手。コース・球種・球速を選ぼう';
   sub.textContent=S.repeat>=1?'同じコースが続いてる。読まれやすいよ！':
    '中央の3×3がゾーン。変化球は曲がる分タイミングが取りにくい';
  }else{
   msg.textContent='あなたは打者。相手がコースを選んでいます';
-  sub.textContent='ど真ん中を完璧に捉えればホームラン！';
+  sub.textContent='9マスのどこに来るか読んでタップ。ボール球は見送ろう';
+ }
+}
+function buildBatGrid(){
+ const g=$('batgrid');g.innerHTML='';
+ for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+  const aimX=col-1,aimY=1-row,b=document.createElement('button');
+  b.setAttribute('aria-label','スイング '+(row+1)+'段目'+(col+1)+'列目');
+  b.addEventListener('pointerdown',e=>{e.preventDefault();trySwing(aimX,aimY,b)});
+  g.appendChild(b);
  }
 }
 function buildGrid(){
@@ -1011,14 +1050,15 @@ function doAct(a){
  if(!isGuest)act(a,seat);
  else conns.forEach(c=>c.open&&c.send({t:'act',uid,a}));
 }
-function trySwing(){
+function trySwing(aimX,aimY,btn){
  unlock();
  if(!S||S.phase!=='play'||S.turn!=='pitching'||seat!==batSide()||!pitchAnim||!S.pitch)return;
  if(mySwingDt!==null)return;
  const now=performance.now(),dt=Math.round(now-contactAt());
  if(dt<-S.pitch.flight+70)return; /* リリース前のタップは無効 */
  mySwingDt=dt;swingKnown=true;swingAnimAt=now;sSwing();
- doAct({k:'swing',seq:S.pitch.seq,dt});
+ if(btn){btn.classList.add('tapped');setTimeout(()=>btn.classList.remove('tapped'),600)}
+ doAct({k:'swing',seq:S.pitch.seq,dt,aimX,aimY});
 }
 
 /* ---------- 通信（speedcdと同じPeerJS方式: 先に入った人がホスト） ---------- */
@@ -1106,14 +1146,13 @@ function leave(){
 /* ---------- 初期化 ---------- */
 if(typeof document!=='undefined'){
  cv=$('cv');ctx=cv.getContext('2d');
- buildGrid();buildTypes();buildSpeeds();
+ buildGrid();buildBatGrid();buildTypes();buildSpeeds();
  $('join').onclick=()=>{unlock();join()};
  $('cpubtn').onclick=()=>{unlock();joinCPU()};
  $('leave').onclick=leave;
  $('act').onclick=()=>{unlock();doAct({k:'start'})};
  $('throw').onclick=()=>{unlock();doAct({k:'pitch',tx:selTx,ty:selTy,sp:selSp,type:selType})};
- $('swing').addEventListener('pointerdown',e=>{e.preventDefault();trySwing()});
- cv.addEventListener('pointerdown',e=>{e.preventDefault();trySwing()});
+ cv.addEventListener('pointerdown',e=>{unlock()});
  ['pointerdown','touchend','click','keydown'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
  $('snd').textContent=mute?'🔇':'🔊';
  $('snd').onclick=()=>{mute=!mute;try{localStorage.setItem('pb_mute',mute?'1':'0')}catch(e){}
