@@ -65,7 +65,9 @@ button.sub{background:transparent;color:var(--mut);font-size:13px;padding:5px 8p
 .ptype{font-size:11.5px;padding:8px 1px;white-space:nowrap;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
 .ptype.sel{background:var(--acc);color:#241600;border-color:#fff}
 .ptype small{display:block;font-size:8.5px;white-space:nowrap;font-weight:600;opacity:.75}
-#throw{font-size:19px;padding:14px 44px;border-radius:14px;box-shadow:0 4px 0 #b57a00}
+#throwrow{width:min(94%,400px)}
+#throw{flex:1;font-size:19px;padding:14px 0;border-radius:14px;box-shadow:0 4px 0 #b57a00}
+#randombtn{flex:0 0 38%;font-size:15px;padding:14px 0;border-radius:14px;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
 #batgrid{position:absolute;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:2px;z-index:4}
 #batgrid button{background:#ffffff12;border:1.5px solid #ffffff50;border-radius:6px;padding:0;touch-action:none}
 #batgrid button:active{background:#ffd94d66}
@@ -116,7 +118,7 @@ button.sub{background:transparent;color:var(--mut);font-size:13px;padding:5px 8p
   <div class="qrbox hidden" id="qb2"></div>
   <div class="row hidden" id="typerow"></div>
   <div class="row hidden" id="speedrow"></div>
-  <button id="throw" class="hidden">⚾ 投げる</button>
+  <div class="row hidden" id="throwrow"><button id="randombtn">🎲 全部ランダム</button><button id="throw">⚾ 投げる</button></div>
   <button id="act" class="hidden"></button>
  </div>
 </div>
@@ -962,7 +964,7 @@ function renderUI(){
  $('gl-in').classList.toggle('hidden',!myTurnPitch);
  $('typerow').classList.toggle('hidden',!myTurnPitch);
  $('speedrow').classList.toggle('hidden',!myTurnPitch);
- $('throw').classList.toggle('hidden',!myTurnPitch);
+ $('throwrow').classList.toggle('hidden',!myTurnPitch);
  const showBatGrid=S.phase==='play'&&me===bat&&(S.turn==='select'||S.turn==='pitching');
  $('batgrid').classList.toggle('hidden',!showBatGrid);
  $('panel').style.minHeight=(S.phase==='play'&&me===bat)?'104px':'';
@@ -1152,6 +1154,10 @@ if(typeof document!=='undefined'){
  $('leave').onclick=leave;
  $('act').onclick=()=>{unlock();doAct({k:'start'})};
  $('throw').onclick=()=>{unlock();doAct({k:'pitch',tx:selTx,ty:selTy,sp:selSp,type:selType})};
+ $('randombtn').onclick=()=>{unlock();
+  selTx=(Math.random()*5|0)-2;selTy=(Math.random()*5|0)-2;
+  selSp=Math.random()*3|0;selType=Math.random()*TYPES.length|0;
+  refreshSel();tone(880,1320,0,.09,'triangle',.09)};
  cv.addEventListener('pointerdown',e=>{unlock()});
  ['pointerdown','touchend','click','keydown'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
  $('snd').textContent=mute?'🔇':'🔊';
