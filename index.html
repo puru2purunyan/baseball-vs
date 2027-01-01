@@ -82,7 +82,7 @@ button.sub{background:transparent;color:var(--mut);font-size:13px;padding:5px 8p
  <details><summary>ルール</summary>
  先に入った人が先攻（表）、あとから入った人が後攻（裏）です。3回裏まで戦い、後攻が勝ち越したらサヨナラで終了します。<br>
  投手は5×5のコース（中央の3×3がストライクゾーン）と球種5種（ストレート・スライダー・カーブ・フォーク・シュート）、球速3種を選んで「投げる」を押します。球種ごとに軌道が曲がり、変化球は球速が少し落ちる代わりにタイミングが取りにくくなります。狙った所から少しずれることもあります。同じコースを続けると打者に読まれやすくなります。<br>
- 打者は画面か「スイング！」ボタンをタイミングよくタップ。打者画面の下の★はタイミングの目印で、★の記号が小さくなって線の星と同じ大きさになった瞬間がジャストタイミングです。早いと引っ張ってレフト方向、遅いとライト方向へ飛びます。ど真ん中を完璧に捉えればホームラン！ボール球は見送ればボールです。<br>
+ 打者は画面か「スイング！」ボタンをタイミングよくタップ。打者画面のストライクゾーン真ん中の★はタイミングの目印で、★の記号が小さくなって線の星と同じ大きさになった瞬間がジャストタイミングです。早いと引っ張ってレフト方向、遅いとライト方向へ飛びます。ど真ん中を完璧に捉えればホームラン！ボール球は見送ればボールです。<br>
  ヒット・四球・三振・併殺・犠牲フライなど、走者の進塁と守備は自動で判定します。
  </details>
 </div>
@@ -595,32 +595,32 @@ function starPath(x,y,r){
  ctx.closePath();
 }
 /* 打者画面のタイミング★: 線の星は固定、★の記号が縮んで同じ大きさになった瞬間がジャスト */
-function drawTimingStar(now){
- const x=W*.5,y=H*.815,rLine=24,rStart=54;
+function drawTimingStar(now,x,y,cell){
+ const rLine=cell*.48,rStart=cell*1.05;
  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
  const drawLine=(color)=>{starPath(x,y,rLine);ctx.strokeStyle=color;ctx.lineWidth=3.5;ctx.stroke()};
  if(S.turn==='select'){
   ctx.globalAlpha=.5;starPath(x,y,rLine);ctx.fillStyle='#ffd94d';ctx.fill();
   ctx.globalAlpha=.8;drawLine('#ffffff');
   ctx.globalAlpha=1;ctx.font='700 11px system-ui';ctx.lineWidth=3;ctx.strokeStyle='#0b1e33';
-  ctx.strokeText('タイミング★',x,y+40);ctx.fillStyle='#fff';ctx.fillText('タイミング★',x,y+40);
+  ctx.strokeText('タイミング★',x,y+cell*1.5+16);ctx.fillStyle='#fff';ctx.fillText('タイミング★',x,y+cell*1.5+16);
   ctx.restore();return;
  }
  if(S.turn!=='pitching'||!pitchAnim||!S.pitch){ctx.restore();return}
  const t=(now-pitchAnim.start-WINDUP)/S.pitch.flight;
  if(t<0){ /* ワインドアップ中: 大きい★が待機 */
   const pulse=1+Math.sin(now/140)*.04;
-  ctx.globalAlpha=.85;starPath(x,y,rStart*pulse);ctx.fillStyle='#ffd94d';ctx.fill();
+  ctx.globalAlpha=.5;starPath(x,y,rStart*pulse);ctx.fillStyle='#ffd94d';ctx.fill();
   ctx.globalAlpha=1;drawLine('#ffffff');
  }else if(t<=1){
   const r=rStart+(rLine-rStart)*Math.pow(t,1.15);
   if(t>.82){ctx.shadowColor='#ffd94d';ctx.shadowBlur=18}
-  starPath(x,y,r);ctx.fillStyle='#ffd94d';ctx.fill();
+  ctx.globalAlpha=.62;starPath(x,y,r);ctx.fillStyle='#ffd94d';ctx.fill();ctx.globalAlpha=1;
   ctx.shadowBlur=0;
   drawLine(t>.82?'#fff3b0':'#ffffff');
   ctx.font='800 12px system-ui';ctx.lineWidth=3;ctx.strokeStyle='#0b1e33';
-  ctx.strokeText('★が線の星と同じ大きさでタップ！',x,y+44);
-  ctx.fillStyle='#fff';ctx.fillText('★が線の星と同じ大きさでタップ！',x,y+44);
+  ctx.strokeText('★が線の星と同じ大きさでタップ！',x,y+cell*1.5+16);
+  ctx.fillStyle='#fff';ctx.fillText('★が線の星と同じ大きさでタップ！',x,y+cell*1.5+16);
  }else{ /* 通過後: 一瞬光って消える */
   const k=clamp((t-1)*S.pitch.flight/260,0,1);
   ctx.globalAlpha=1-k;
@@ -667,6 +667,7 @@ function drawBatterView(now){
  drawPlayer(W/2,pFeet,ph,{colors:TEAM[pitSide()],pose:pp.pose,p:pp.p,number:'18'});
  const cx=W*.52,cy=H*.50,cell=Math.min(W*.132,H*.108);
  zoneFrame(cx,cy,cell,true);
+ drawTimingStar(now,cx,cy,cell);
  /* ボール */
  if(S.pitch&&(S.turn==='pitching'||S.turn==='result')&&pitchAnim){
   const pitch=S.pitch,t=(now-pitchAnim.start-WINDUP)/pitch.flight;
@@ -696,7 +697,6 @@ function drawBatterView(now){
  }
  const bp=batterPose(now);
  drawPlayer(W*.145,H*1.015,H*.60,{colors:TEAM[batSide()],pose:bp.pose,p:bp.p,helmet:true,flip:1});
- drawTimingStar(now);
  if(S.turn==='result'&&S.result&&now>=resultAnim.start)
   banner(S.result.label,S.result.detail,popScale(now-resultAnim.start));
 }
